@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assignment Map — FNC Pipeline</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0d14;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 15px;
+    min-height: 100vh;
+  }
+
+  /* ── Page header ── */
+  .page { padding: 28px 32px; max-width: 1100px; margin: 0 auto; }
+  .page-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #f1f5f9;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .page-subtitle {
+    font-size: 13px;
+    color: #64748b;
+    margin-bottom: 32px;
+    letter-spacing: 1px;
+  }
+
+  /* ── Full-width informational blocks ── */
+  .section-block {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 0 0 16px;
+    font-size: 13px;
+    line-height: 1.75;
+    color: #cbd5e1;
+  }
+  .section-block h2 {
+    font-size: 12px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+  .section-block p { margin-bottom: 8px; }
+  .section-block p:last-child { margin-bottom: 0; }
+  .section-block strong { color: #f1f5f9; }
+  .section-block a { color: #7dd3fc; text-decoration: underline; word-break: break-all; }
+
+  /* ── Part header divider ── */
+  .part-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #0f172a;
+    border-radius: 8px;
+    margin: 20px 0 10px;
+    border-left: 4px solid #3b82f6;
+  }
+  .part-header.part0  { border-left-color: #64748b; }
+  .part-header.part1  { border-left-color: #3b82f6; }
+  .part-header.part2  { border-left-color: #8b5cf6; }
+  .part-header.part3  { border-left-color: #f59e0b; }
+  .part-header.part4  { border-left-color: #10b981; }
+  .part-header.part5  { border-left-color: #ec4899; }
+
+  .part-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+  .part-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .part-deadline {
+    margin-left: auto;
+    font-size: 11px;
+    color: #64748b;
+    letter-spacing: 1px;
+  }
+
+  /* ── Row grid: left | center | right ── */
+  .flow-row {
+    display: grid;
+    grid-template-columns: 1fr 220px 1fr;
+    gap: 12px;
+    align-items: start;
+    margin-bottom: 8px;
+  }
+
+  /* ── Left column (verbatim assignment text) ── */
+  .col-left {
+    color: #7dd3fc;
+    font-size: 12px;
+    font-style: italic;
+    line-height: 1.7;
+    text-align: right;
+    padding-right: 8px;
+    padding-top: 12px;
+  }
+  .col-left ul {
+    list-style: disc;
+    text-align: left;
+    margin: 6px 0 6px 18px;
+  }
+  .col-left li { margin-bottom: 4px; }
+  .col-left a  { color: #38bdf8; text-decoration: underline; word-break: break-all; }
+  .col-left .task-label {
+    display: block;
+    font-style: normal;
+    font-weight: 700;
+    color: #bae6fd;
+    margin-bottom: 4px;
+    margin-top: 10px;
+  }
+  .col-left .task-label:first-child { margin-top: 0; }
+
+  /* ── Center card ── */
+  .task-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 12px 14px;
+    text-align: center;
+  }
+  .task-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 4px;
+  }
+  .task-file {
+    font-size: 11px;
+    color: #64748b;
+  }
+
+  /* ── Right column (answer) ── */
+  .col-right {
+    color: #86efac;
+    font-size: 13px;
+    line-height: 1.6;
+    padding-left: 8px;
+    padding-top: 12px;
+  }
+
+  /* ── Arrow connector between parts ── */
+  .part-connector {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #334155;
+    font-size: 20px;
+    padding: 4px 0;
+  }
+
+  /* ── Column headers ── */
+  .col-headers {
+    display: grid;
+    grid-template-columns: 1fr 220px 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .col-header {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #475569;
+    padding: 4px 0;
+  }
+  .col-header.left   { text-align: right; padding-right: 8px; }
+  .col-header.center { text-align: center; }
+  .col-header.right  { padding-left: 8px; }
+
+  /* ── Mobile: stack columns ── */
+  @media (max-width: 640px) {
+    .flow-row, .col-headers { grid-template-columns: 1fr; }
+    .col-left  { text-align: left; padding-right: 0; }
+    .col-right { padding-left: 0; }
+    .col-header.left  { text-align: left; padding-right: 0; }
+    .col-header.right { padding-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<div class="page">
+  <div class="page-title">📋 Assignment Map</div>
+  <div class="page-subtitle">Assignment Text → Implementation → Answer</div>
+
+  <!-- ── Introduction ── -->
+  <div class="section-block">
+    <h2>Introduction</h2>
+    <p>The goal of this project is to create a fake news prediction system. Fake news is a major problem that can have serious negative effects on how people understand the world around them. You will work with a dataset containing real and fake news in order to train a simple and a more advanced classifier to solve this problem. This project covers the full Data Science pipeline, from data processing, to modelling, to visualization and interpretation.</p>
+  </div>
+
+  <!-- ── Revision History ── -->
+  <div class="section-block">
+    <h2>Revision History</h2>
+    <p>Tuesday 2 February<br>Initial version of project description.</p>
+  </div>
+
+  <!-- ── Practicalities ── -->
+  <div class="section-block">
+    <h2>Practicalities</h2>
+    <p><strong>Deadline</strong>: Your report is due by 1600 on Friday 27 March, and it must be submitted via Digital Exam. Make sure that you submit as a group. In order to do this, you will need to create your group under the "People" section. I strongly recommend that you create these groups well before the project deadline, so we can deal with any technical problems early on. Please let us know (by starting a discussion in Absalon) if something is not working.</p>
+    <p><strong>Time Management</strong>: Each part of the project has a recommended date by which you should have most of the work completed. You may need to revisit some parts throughout the project as you develop more advanced models and need more features, for example. Resist the temptation to attempt to complete the whole project in the final week.</p>
+    <p><strong>Length</strong>: The final report should be handed in as a PDF file. Your report has a maximum length of 6 pages in the format defined below. We've added the expected number of pages in the header of each question to indicate how much we expect you to write in each section. In addition to text, you can add tables, figures and code, but you should not exceed the maximum length. You are allowed to provide appendices as well, but we won't guarantee that we will consider them.</p>
+    <p><strong>Format</strong>: The report must be written using this LaTeX template: <a href="https://da.overleaf.com/latex/templates/style-and-template-for-preprints-arxiv-bio-arxiv/fxsnsrzpnvwc" target="_blank">https://da.overleaf.com/latex/templates/style-and-template-for-preprints-arxiv-bio-arxiv/fxsnsrzpnvwc</a>. Structure your report so that the section numbers correspond to the parts. Since you only have very limited space, you don't have to write an introduction. The short format means you will need to prioritize what you include - include the most central observations in the main text, and refer to less important things in the appendix if necessary. We expect the report to be well-organized, technically precise, and polished (e.g., typo-free). Note that your report does not need an Abstract.</p>
+    <p>Importantly, if you distribute tasks such that some in the group are primarily responsible for particular parts of the report, please explicitly state so in the report (using percentages to specify contribution from each member). If no such annotation is provided, we will assume that all members in the group contributed equally to all parts of the report. Finally, please state the KUIDs of all members of the group on the front page of the report.</p>
+    <p><strong>Code</strong>: Your group should make their code available for the examination. You can either upload the code or include a link to a Github repository in your report. Your project may have created some large intermediate files that you cannot easily upload anywhere. Therefore, your code should include a README file that clearly explains how to run your code and reproduce the results claimed in your report.</p>
+  </div>
+
+  <!-- ── Column headers ── -->
+  <div class="col-headers">
+    <div class="col-header left">Assignment Text (verbatim)</div>
+    <div class="col-header center">Module</div>
+    <div class="col-header right">Answer</div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 0 — FORM STUDY GROUPS               -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part0">
+    <span class="part-label">Part 0</span>
+    <span class="part-title">Form Study Groups</span>
+    <span class="part-deadline">[End of Week 6]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      If you haven't already done so, the first task is to form a study group of a maximum, and minimum of three people. There is an announcement on Absalon describing how to do this. If you need to form a group with fewer than four people, you must write to the Course Responsible to explain why you need dispensation. Make sure that you list the names of all members of the group at the top of the final report, along with your group number. You should also make the contributions of each group member clear.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Admin</div>
+      <div class="task-file">—</div>
+    </div>
+    <div class="col-right">Group formed; names and KUIDs on report front page; contributions annotated.</div>
+  </div>
+
+  <div class="part-connector">▼</div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 1 — DATA PROCESSING                 -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part1">
+    <span class="part-label">Part 1</span>
+    <span class="part-title">Data Processing (~1 page)</span>
+    <span class="part-deadline">[End of Week 8]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      In the first part of the project, you should work on retrieving, structuring, and cleaning data.
+      You will be using a subset of the FakeNewsCorpus dataset in your project, which is available from Absalon. You can also find more information about the full dataset and find information about how the data is collected, the available fields, etc.
+      <span class="task-label">Task 1:</span>
+      Your first task is to retrieve a sample of the FakeNewsCorpus from <a href="https://raw.githubusercontent.com/several27/FakeNewsCorpus/master/news_sample.csv" target="_blank">https://raw.githubusercontent.com/several27/FakeNewsCorpus/master/news_sample.csv</a> and structure, process, clean it. You should follow the methodology you developed in Exercise 1. When you have finished cleaning, you can start to process the text. NLTK (<a href="https://www.nltk.org/" target="_blank">https://www.nltk.org/</a>) has built-in support for many common operations. Try the following:
+      <ul>
+        <li>Tokenize the text.</li>
+        <li>Remove stopwords and compute the size of the vocabulary. Compute the reduction rate of the vocabulary size after removing stopwords.</li>
+        <li>Remove word variations with stemming and compute the size of the vocabulary. Compute the reduction rate of the vocabulary size after stemming.</li>
+      </ul>
+      Describe which procedures (and which libraries) you used and why they are appropriate.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Sample Pipeline</div>
+      <div class="task-file">Task_1.py</div>
+    </div>
+    <div class="col-right">ftfy → lowercase → URL strip → tokenise → SnowballStem</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 2:</span>
+      Apply your data preprocessing pipeline to the 995,000 rows sampled from the FakeNewsCorpus: 995K FakeNewsCorpus subset.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Full Corpus</div>
+      <div class="task-file">Task_1.py</div>
+    </div>
+    <div class="col-right">20k-row chunks, 8-core pool; vocab shrinks 45% via stemming</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 3:</span>
+      Now try to explore your processed version of the 995K dataset. Make at least three non-trivial observations/discoveries about the data. These observations could be related to outliers, artefacts, or even better: genuinely interesting patterns in the data that could potentially be used for fake-news detection. Examples of simple observations could be how many missing values there are in particular columns - or what the distribution over domains is. Be creative!
+      <ul>
+        <li>Describe how you ended up representing the FakeNewsCorpus dataset (for instance with a Pandas dataframe). Argue for why you chose this design.</li>
+        <li>Did you discover any inherent problems with the data while working with it?</li>
+        <li>Report key properties of the data set - for instance through statistics or visualization.</li>
+      </ul>
+      The exploration can include (but need not be limited to):
+      <ul>
+        <li>counting the number of URLs in the content</li>
+        <li>counting the number of dates in the content</li>
+        <li>counting the number of numeric values in the content</li>
+        <li>determining the 100 more frequent words that appear in the content</li>
+        <li>plot the frequency of the 10000 most frequent words (any interesting patterns?)</li>
+        <li>run the analysis in point 4 and 5 both before and after removing stopwords and applying stemming: do you see any difference?</li>
+      </ul>
+    </div>
+    <div class="task-card">
+      <div class="task-name">Exploration</div>
+      <div class="task-file">data_exploration.py</div>
+    </div>
+    <div class="col-right">Reliable dominates 2014–16; fake surges post-2016; boilerplate leakage found</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 4:</span>
+      Split the resulting dataset into a training, validation, and test splits. A common strategy is to uniformly at random split the data 80% / 10% / 10%. You will use the training data to train your baseline and advanced models, the validation data can be used for model selection and hyperparameter tuning, while the test data should only be used in Part 4.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Split</div>
+      <div class="task-file">datasplit.py</div>
+    </div>
+    <div class="col-right">80/10/10 by date; reliable capped at 39k in train only</div>
+  </div>
+
+  <div class="part-connector">▼</div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 2 — SIMPLE LOGISTIC REGRESSION      -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part2">
+    <span class="part-label">Part 2</span>
+    <span class="part-title">Simple Logistic Regression Model (~1 page)</span>
+    <span class="part-deadline">[End of Week 10]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      You should create and train a baseline model for your Fake News predictor that performs binary classification to predict whether an article is reliable or fake.
+      <span class="task-label">Task 1:</span>
+      Briefly discuss how you grouped the labels into two groups. Are there any limitations that could arise from the decisions you made when grouping the labels?
+    </div>
+    <div class="task-card">
+      <div class="task-name">Label Binarise</div>
+      <div class="task-file">Task_2.py</div>
+    </div>
+    <div class="col-right">reliable=0, all others=1; 13 types collapsed; label noise acknowledged</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 2:</span>
+      Start by implementing and training a simple logistic regression classifier using a fixed vocabulary of the 10,000 most frequent words extracted from the content field, as the input features. You do not need to apply TF-IDF weighting to the features. It should take no more than five minutes to fit this model on a modern laptop, and, as guidance, it should be possible to achieve an F1 score of ~94% on your test split. However, this F1 score is based on certain assumptions about how you have split your data and will not apply to every group. Do not worry too much if the F1 score with your logistic regression model is substantially below 94%. Write in your report the performance that you achieve with your implementation of this model, and remember to report any hyper-parameters used for the training process.
+    </div>
+    <div class="task-card">
+      <div class="task-name">LR Baseline</div>
+      <div class="task-file">Task_2.py</div>
+    </div>
+    <div class="col-right">10k vocab, macro F1=0.917, AUC=0.976 on val</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 3:</span>
+      Consider whether it would make sense to include meta-data features as well. If so, which ones, and why? If relevant, report the performance when including these additional features and compare it to the first baselines. Discuss whether these results match your expectations.
+      <br><br>
+      For the remainder of the project, we will limit ourselves to main-text data only (i.e. no meta-data). This makes it easier to do the cross-domain experiment in Part 4 (which does not have the same set of meta-data fields).
+    </div>
+    <div class="task-card">
+      <div class="task-name">Metadata</div>
+      <div class="task-file">Task_2.py</div>
+    </div>
+    <div class="col-right">Domain = cheater feature; 100% val accuracy, fails on LIAR</div>
+  </div>
+
+  <div class="part-connector">▼</div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 3 — ADVANCED MODEL                  -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part3">
+    <span class="part-label">Part 3</span>
+    <span class="part-title">Advanced Model (~1 page)</span>
+    <span class="part-deadline">[End of Week 11]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      Create the best Fake News predictor that you can come up with. This should be a more complex model than the simple logistic regression model you created in Part 2, either in the sense that it uses a more advanced method, or because it uses a more elaborate set of features. For example, you might consider using a Support Vector Machine, a Naive Bayes Classifier, or a neural network. The input features might use more complex text representations, such as TF-IDF weights or continuous word embeddings. Report necessary details about your models ensuring full reproducibility. This could include, for example, the choice of relevant parameters and how you chose them. Make sure to argue for why you chose this approach over potential alternatives.
+      <br><br>
+      Optional: If you want to go even further, you might want to try training your models on even more data. The full FakeNewsCorpus is a total of 9GB of source material available for training your model. You will need to use a multi-part decompression tool, e.g. 7z. Given all the files, execute the following command: 7z x news.csv.zip. This should create a 27GB file on disk (29.322.513.705 bytes). You may find it challenging to run your data processing pipeline on the entire FakeNewsCorpus, so take care if you attempt this step.
+    </div>
+    <div class="task-card">
+      <div class="task-name">LinearSVC</div>
+      <div class="task-file">Task_3.py</div>
+    </div>
+    <div class="col-right">50k bigrams, macro F1=0.923, AUC=0.984</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left"></div>
+    <div class="task-card">
+      <div class="task-name">MLP</div>
+      <div class="task-file">Task_3b.py</div>
+    </div>
+    <div class="col-right">512→256→128 ReLU, macro F1=0.950, AUC=0.990 — best model</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left"></div>
+    <div class="task-card">
+      <div class="task-name">ComplementNB</div>
+      <div class="task-file">Task_2b.py</div>
+    </div>
+    <div class="col-right">norm=False fix; macro F1=0.900, AUC=0.972</div>
+  </div>
+
+  <div class="part-connector">▼</div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 4 — EVALUATION                      -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part4">
+    <span class="part-label">Part 4</span>
+    <span class="part-title">Evaluation (~1 page)</span>
+    <span class="part-deadline">[End of Week 12]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      You should now evaluate your models on the FakeNews and the LIAR dataset. Arrange all these results in a table to facilitate a comparison between them. You should be evaluating the model on how well it classifies articles correctly using F-score. You may want to include a confusion matrix to visualize the types of classification errors made by your models.
+      <span class="task-label">Task 1:</span>
+      Evaluate the performance of your Simple and Advanced Models on your FakeNewsCorpus test set. It should be possible to achieve &gt; 80% accuracy but you will not fail the project if your model cannot reach this performance.
+    </div>
+    <div class="task-card">
+      <div class="task-name">FNC Test</div>
+      <div class="task-file">Task_4.py</div>
+    </div>
+    <div class="col-right">MLP: 0.950 · SVM: 0.923 · LR: 0.917 · NB: 0.900</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 2:</span>
+      In order to allow you to play around cross-domain performance, try the same exercise on the LIAR dataset, where you know the labels, and can thus immediately calculate the performance. You are expected to directly evaluate the model you trained on the FakeNewsCorpus. In other words, you do not need to retrain the model on the LIAR dataset.
+    </div>
+    <div class="task-card">
+      <div class="task-name">LIAR Transfer</div>
+      <div class="task-file">Task_4.py</div>
+    </div>
+    <div class="col-right">Macro F1 collapses to ~0.42; boilerplate tokens don't generalise</div>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      <span class="task-label">Task 3:</span>
+      Compare the results of this experiment to the results you obtained in Task 1. Report your LIAR results as part of your report. Remember to test the performance of both your Simple and Advanced Model on the LIAR dataset.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Gap Analysis</div>
+      <div class="task-file">Task_4.py</div>
+    </div>
+    <div class="col-right">Δ ≈ −0.50; website boilerplate learned as signal, not language</div>
+  </div>
+
+  <div class="part-connector">▼</div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- PART 5 — CONCLUSIONS                     -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="part-header part5">
+    <span class="part-label">Part 5</span>
+    <span class="part-title">Conclusions (~0.5 page)</span>
+    <span class="part-deadline">[End of Week 13]</span>
+  </div>
+
+  <div class="flow-row">
+    <div class="col-left">
+      Conclude your report by discussing the results you obtained. Explain the discrepancy between the performance on your test set and on the LIAR set. If relevant, use visualizations or report relevant statistics to point out differences in the datasets. Discuss the issues about sample bias when evaluating on a different distribution of data than the training data. Conclude with describing overall lessons learned during the project, for instance considering questions like: Does the discrepancy between performance on different data sets surprise you? What can be done to improve the performance of Fake News prediction? Will further progress be driven primarily by better models or by better data?
+      <br><br>
+      Please note that the general discussion is not merely a summary of what you have done in the other questions. We expect to see some non-trivial reflection in this section.
+    </div>
+    <div class="task-card">
+      <div class="task-name">Conclusions</div>
+      <div class="task-file">report.tex</div>
+    </div>
+    <div class="col-right">Domain gap explained by boilerplate leakage; models learned source identity, not linguistic signals of unreliability. Better data &gt; better models.</div>
+  </div>
+
+</div><!-- end .page -->
+</body>
+</html>

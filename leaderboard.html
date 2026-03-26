@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FNC Pipeline — Leaderboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f1117;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 16px;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .page { padding: 28px 32px; max-width: 1000px; margin: 0 auto; }
+  .page-title { font-size: 20px; font-weight: 800; color: #f1f5f9; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+  .page-subtitle { font-size: 14px; color: #64748b; margin-bottom: 32px; }
+
+  /* ── Sort bar ── */
+  .sort-bar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 10px; padding: 12px 18px; margin-bottom: 24px;
+  }
+  .sort-label { font-size: 12px; font-weight: 800; color: #475569; letter-spacing: 1px; text-transform: uppercase; }
+  .sort-btn {
+    font-size: 13px; font-weight: 700; padding: 5px 14px;
+    border-radius: 20px; cursor: pointer; border: 2px solid #263348;
+    background: #151c28; color: #475569;
+    transition: all 0.15s; user-select: none;
+  }
+  .sort-btn.active { background: #1e3a5f; color: #7dd3fc; border-color: #1e40af; }
+  .sort-btn:hover:not(.active) { border-color: #4f6a8a; color: #94a3b8; }
+  .sort-info { margin-left: auto; font-size: 12px; color: #475569; }
+  .sort-info span { color: #94a3b8; font-weight: 700; }
+
+  /* ── Rank row ── */
+  .rank-row {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .rank-row:hover { border-color: #4f6a8a; }
+  .rank-row.rank-1 { border-left: 4px solid #fbbf24; }
+  .rank-row.rank-2 { border-left: 4px solid #94a3b8; }
+  .rank-row.rank-3 { border-left: 4px solid #cd7c3a; }
+  .rank-row.rank-4 { border-left: 4px solid #3b82f6; }
+  .rank-row.rank-5 { border-left: 4px solid #64748b; }
+  .rank-row.rank-5 { border-left: 4px solid #64748b; }
+  .rank-row.rank-6 { border-left: 4px solid #10b981; }
+  .rank-row.rank-baseline { border-left: 4px solid #374151; opacity: 0.7; }
+
+  /* ── Rank header (always visible) ── */
+  .rank-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    cursor: pointer;
+    user-select: none;
+    flex-wrap: wrap;
+  }
+  .rank-badge {
+    font-size: 18px; font-weight: 900; min-width: 32px;
+    text-align: center; flex-shrink: 0;
+  }
+  .rank-1 .rank-badge { color: #fbbf24; }
+  .rank-2 .rank-badge { color: #94a3b8; }
+  .rank-3 .rank-badge { color: #cd7c3a; }
+  .rank-4 .rank-badge { color: #3b82f6; }
+  .rank-5 .rank-badge { color: #64748b; }
+  .rank-6 .rank-badge { color: #10b981; }
+  .rank-baseline .rank-badge { color: #374151; }
+
+  .rank-model-name {
+    font-size: 16px; font-weight: 800; color: #f1f5f9; flex: 1;
+    min-width: 180px;
+  }
+  .rank-algo-tag {
+    font-size: 11px; font-weight: 800; padding: 3px 10px;
+    border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0;
+    text-transform: uppercase;
+  }
+  .tag-mlp          { background: #92400e; color: #fef3c7; }
+  .tag-svm          { background: #065f46; color: #d1fae5; }
+  .tag-lr           { background: #6d28d9; color: #ede9fe; }
+  .tag-nb           { background: #1e40af; color: #dbeafe; }
+  .tag-char         { background: #134e4a; color: #99f6e4; }
+  .tag-hierarchical { background: #4a1d96; color: #ddd6fe; }
+  .tag-baseline     { background: #1f2937; color: #6b7280; }
+
+  .rank-metrics {
+    display: flex; gap: 20px; flex-wrap: wrap; align-items: center;
+    flex-shrink: 0;
+  }
+  .rank-metric {
+    text-align: center;
+  }
+  .rank-metric-val {
+    font-size: 18px; font-weight: 900; line-height: 1;
+  }
+  .rank-metric-lbl {
+    font-size: 10px; font-weight: 700; color: #475569;
+    letter-spacing: 0.5px; text-transform: uppercase; margin-top: 2px;
+  }
+  .val-f1  { color: #4ade80; }
+  .val-auc { color: #7dd3fc; }
+  .val-best-badge {
+    font-size: 11px; font-weight: 800; padding: 3px 10px;
+    background: #1c3a08; color: #86efac; border: 1px solid #166534;
+    border-radius: 20px; letter-spacing: 0.5px; flex-shrink: 0;
+  }
+
+  .expand-arrow {
+    font-size: 14px; color: #475569; flex-shrink: 0;
+    transition: transform 0.2s;
+  }
+  .rank-row.open .expand-arrow { transform: rotate(180deg); }
+
+  /* ── F1 bar ── */
+  .f1-bar-wrap { flex-shrink: 0; width: 160px; }
+  .f1-bar-track { background: #0f1117; border-radius: 3px; height: 6px; overflow: hidden; }
+  .f1-bar-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+  .rank-1 .f1-bar-fill { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+  .rank-2 .f1-bar-fill { background: linear-gradient(90deg, #94a3b8, #7dd3fc); }
+  .rank-3 .f1-bar-fill { background: linear-gradient(90deg, #cd7c3a, #f59e0b); }
+  .rank-4 .f1-bar-fill { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+  .rank-5 .f1-bar-fill { background: linear-gradient(90deg, #64748b, #94a3b8); }
+  .rank-6 .f1-bar-fill { background: linear-gradient(90deg, #059669, #10b981); }
+  .rank-baseline .f1-bar-fill { background: #374151; }
+  .f1-bar-label { font-size: 10px; color: #475569; margin-top: 4px; letter-spacing: 0.5px; }
+
+  /* ── Expanded detail panel ── */
+  .rank-detail {
+    display: none;
+    padding: 0 20px 20px 66px;
+    border-top: 1px solid #1e293b;
+  }
+  .rank-row.open .rank-detail { display: block; }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .detail-card {
+    background: #0f1117;
+    border: 1px solid #263348;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .detail-card-title {
+    font-size: 10px; font-weight: 800; color: #475569;
+    letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .detail-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; margin-bottom: 6px;
+  }
+  .detail-key { color: #64748b; }
+  .detail-val { color: #e2e8f0; font-weight: 700; }
+  .detail-val.green { color: #4ade80; }
+  .detail-val.blue  { color: #7dd3fc; }
+  .detail-val.amber { color: #fbbf24; }
+  .detail-val.red   { color: #f87171; }
+
+  .detail-notes {
+    margin-top: 14px;
+    background: #0f1117;
+    border: 1px solid #263348;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .detail-notes-title {
+    font-size: 10px; font-weight: 800; color: #475569;
+    letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .detail-note {
+    font-size: 13px; color: #94a3b8; line-height: 1.7;
+    display: flex; gap: 8px; margin-bottom: 6px;
+  }
+  .detail-note .dot { color: #475569; flex-shrink: 0; }
+  .detail-note code {
+    background: #1e293b; border: 1px solid #334155;
+    padding: 0 5px; border-radius: 3px;
+    font-size: 12px; color: #7dd3fc;
+  }
+  .detail-note strong { color: #e2e8f0; }
+
+  /* ── Confusion matrix (enhanced) ── */
+  .confusion-table { margin-top: 14px; }
+  .confusion-table-title {
+    font-size: 10px; font-weight: 800; color: #475569;
+    letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .cm-tbl { width: 100%; border-collapse: separate; border-spacing: 5px; }
+  .cm-col-hdr {
+    font-size: 10px; font-weight: 800; color: #475569;
+    letter-spacing: 0.5px; text-align: center; padding: 3px 8px;
+    text-transform: uppercase;
+  }
+  .cm-row-lbl {
+    font-size: 10px; font-weight: 800; color: #475569;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 3px 10px 3px 0; vertical-align: middle; white-space: nowrap;
+  }
+  .cm-q { border-radius: 7px; padding: 10px 12px; vertical-align: top; width: 50%; }
+  /* static backgrounds as JS fallback — JS overrides with value-mapped HSL */
+  .cm-q.tn { background: #0a2e1a; border: 1px solid #166534; }
+  .cm-q.fp { background: #1c1005; border: 1px solid #78350f; }
+  .cm-q.fn { background: #1a0707; border: 1px solid #7f1d1d; }
+  .cm-q.tp { background: #0a2e1a; border: 1px solid #166534; }
+
+  /* all text inherits computed --cm-text; fallback colours meet WCAG AA */
+  .cm-qlabel {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+    text-transform: uppercase; margin-bottom: 4px;
+    color: var(--cm-text, #94a3b8);
+  }
+  .cm-qcount {
+    font-size: 20px; font-weight: 900; line-height: 1.1;
+    color: var(--cm-text, #e2e8f0);
+  }
+  .cm-qpct {
+    font-size: 13px; font-weight: 700; margin-bottom: 5px;
+    color: var(--cm-text, #94a3b8);
+  }
+  .cm-qlay {
+    font-size: 12px; line-height: 1.5; font-style: italic;
+    color: var(--cm-text, #64748b);
+  }
+  .cm-watchstrip {
+    margin-top: 10px; background: #0f1117; border: 1px solid #263348;
+    border-radius: 6px; padding: 8px 12px;
+    display: flex; gap: 14px; flex-wrap: wrap;
+  }
+  .cm-wi { font-size: 11px; color: #94a3b8; display: flex; gap: 5px; align-items: baseline; }
+  .cm-wi strong { font-size: 12px; font-weight: 800; }
+  .cm-wi.good strong  { color: #4ade80; }
+  .cm-wi.warn strong  { color: #fbbf24; }
+  .cm-wi.danger strong{ color: #f87171; }
+
+  /* ── Section divider ── */
+  .section-div {
+    font-size: 11px; font-weight: 800; letter-spacing: 3px;
+    text-transform: uppercase; color: #475569;
+    margin: 28px 0 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-div::after { content:''; flex:1; height:1px; background:#1e293b; }
+
+  /* ── Summary cards ── */
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .summary-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-align: center;
+  }
+  .summary-val { font-size: 26px; font-weight: 900; color: #f1f5f9; line-height: 1; margin-bottom: 4px; }
+  .summary-lbl { font-size: 11px; font-weight: 700; color: #475569; letter-spacing: 1px; text-transform: uppercase; }
+  .summary-val.green { color: #4ade80; }
+  .summary-val.blue  { color: #7dd3fc; }
+  .summary-val.amber { color: #fbbf24; }
+  .summary-val.red   { color: #f87171; }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<div class="page">
+
+  <div class="page-title">⊞ Model Leaderboard</div>
+  <div class="page-subtitle">All models ranked by Macro F1 · val set (99,500 rows, true distribution) · Click any row to expand details</div>
+
+  <!-- ── Summary strip ── -->
+  <div class="summary-strip">
+    <div class="summary-card">
+      <div class="summary-val green">0.9485</div>
+      <div class="summary-lbl">Best Macro F1</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val blue">0.9934</div>
+      <div class="summary-lbl">Best AUC</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val amber">5</div>
+      <div class="summary-lbl">Models Trained</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-val red">−0.399</div>
+      <div class="summary-lbl">Best Domain Gap (NB→LIAR)</div>
+    </div>
+  </div>
+
+  <!-- ── Sort bar ── -->
+  <div class="sort-bar">
+    <span class="sort-label">Sort by</span>
+    <div class="sort-btn active" id="sort-f1" onclick="setSort('f1')">Macro F1</div>
+    <div class="sort-btn" id="sort-auc" onclick="setSort('auc')">AUC</div>
+    <div class="sort-btn" id="sort-speed" onclick="setSort('speed')">Training Speed</div>
+    <div class="sort-btn" id="sort-fake" onclick="setSort('fake')">F1-Fake</div>
+    <div class="sort-info">Showing <span>7 models</span> + baseline</div>
+  </div>
+
+  <!-- ── Leaderboard rows ── -->
+  <div id="leaderboard-list">
+
+    <!-- ══ RANK 1 — MLP ══ -->
+    <div class="rank-row rank-1" data-f1="0.9485" data-auc="0.9934" data-speed="4884" data-fake="0.9341" id="row-mlp">
+      <div class="rank-header" onclick="toggleRow('row-mlp')">
+        <div class="rank-badge">🥇</div>
+        <div class="rank-model-name">MLP Neural Net</div>
+        <span class="rank-algo-tag tag-mlp">MLP</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:100%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.9485</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.9934</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="val-best-badge">★ BEST</span>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Architecture</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">MLPClassifier</span></div>
+            <div class="detail-row"><span class="detail-key">layers</span><span class="detail-val">(512, 256, 128)</span></div>
+            <div class="detail-row"><span class="detail-key">activation</span><span class="detail-val">ReLU</span></div>
+            <div class="detail-row"><span class="detail-key">solver</span><span class="detail-val amber">Adam</span></div>
+            <div class="detail-row"><span class="detail-key">batch size</span><span class="detail-val">512</span></div>
+            <div class="detail-row"><span class="detail-key">L2 alpha</span><span class="detail-val">0.001</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">TF-IDF</span></div>
+            <div class="detail-row"><span class="detail-key">features</span><span class="detail-val">50,000</span></div>
+            <div class="detail-row"><span class="detail-key">ngrams</span><span class="detail-val">(1, 2)</span></div>
+            <div class="detail-row"><span class="detail-key">sublinear_tf</span><span class="detail-val green">True</span></div>
+            <div class="detail-row"><span class="detail-key">min_df</span><span class="detail-val">5</span></div>
+            <div class="detail-row"><span class="detail-key">norm</span><span class="detail-val">l2</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (test set)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9485</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val green">0.9341</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val green">0.9629</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9934</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR F1</span><span class="detail-val red">0.5070</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR Δ</span><span class="detail-val red">−0.4415</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_3b.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val red">81.4 min</span></div>
+            <div class="detail-row"><span class="detail-key">iterations</span><span class="detail-val">12 (early stop)</span></div>
+            <div class="detail-row"><span class="detail-key">patience</span><span class="detail-val">10</span></div>
+            <div class="detail-row"><span class="detail-key">sample weight</span><span class="detail-val green">balanced</span></div>
+            <div class="detail-row"><span class="detail-key">saved pkl</span><span class="detail-val blue">mlp_tfidf.pkl</span></div>
+          </div>
+        </div>
+        <div class="confusion-table">
+          <div class="confusion-table-title">Confusion Matrix — Test Set (row-normalised · recall per class) · ★ BEST macro F1 = 0.9485</div>
+          <table class="cm-tbl">
+            <tr>
+              <td></td>
+              <td class="cm-col-hdr">Predicted: RELIABLE</td>
+              <td class="cm-col-hdr">Predicted: FAKE</td>
+            </tr>
+            <tr>
+              <td class="cm-row-lbl">True:<br>RELIABLE</td>
+              <td class="cm-q tn">
+                <div class="cm-qlabel">✓ True Negative</div>
+                <div class="cm-qcount">59,356</div>
+                <div class="cm-qpct">94.3% of actual Reliable</div>
+                <div class="cm-qlay">Real news passed through — readers get good content</div>
+              </td>
+              <td class="cm-q fp">
+                <div class="cm-qlabel">✗ False Positive</div>
+                <div class="cm-qcount">3,591</div>
+                <div class="cm-qpct">5.7% of actual Reliable</div>
+                <div class="cm-qlay">Real articles blocked — low over-blocking rate</div>
+              </td>
+            </tr>
+            <tr>
+              <td class="cm-row-lbl">True:<br>FAKE</td>
+              <td class="cm-q fn">
+                <div class="cm-qlabel">⚠ False Negative</div>
+                <div class="cm-qcount">985</div>
+                <div class="cm-qpct">2.9% of actual Fake</div>
+                <div class="cm-qlay">Fake slips through — lowest absolute FN of all models</div>
+              </td>
+              <td class="cm-q tp">
+                <div class="cm-qlabel">✓ True Positive</div>
+                <div class="cm-qcount">32,423</div>
+                <div class="cm-qpct">97.1% of actual Fake</div>
+                <div class="cm-qlay">Fake caught — best balanced detector, mission accomplished</div>
+              </td>
+            </tr>
+          </table>
+          <div class="cm-watchstrip">
+            <div class="cm-wi good"><span>⚑ Lowest FN:</span><strong>985 fakes missed — best absolute miss rate</strong></div>
+            <div class="cm-wi good"><span>FP rate:</span><strong>3.7% over-blocking (2nd best after NB)</strong></div>
+            <div class="cm-wi good"><span>Watch:</span><strong>best combined error rate of all models</strong></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Early stopping:</strong> fired at iteration 12 with patience=10. Best val accuracy was at iteration 1 (0.9464) — Adam's aggressive warmup gave an early lead.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>No <code>class_weight</code> param</strong> in MLPClassifier → solved with <code>compute_sample_weight('balanced')</code> passed to <code>fit()</code>.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>L2 alpha raised</strong> to 0.001 (from 0.0001) because imbalanced weighting increases effective learning signal — stronger regularisation compensates.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>Loss curve: 66% drop iter 1→2 (Adam warmup), then plateau. Early stop confirmed convergence, not overfitting.</span></div>
+        </div>
+      </div>
+    </div><!-- end MLP row -->
+
+    <!-- ══ RANK 2 — Hierarchical Stage-1 LR ══ -->
+    <div class="rank-row rank-2" data-f1="0.9396" data-auc="0.9922" data-speed="180" data-fake="0.9239" id="row-hierarchical">
+      <div class="rank-header" onclick="toggleRow('row-hierarchical')">
+        <div class="rank-badge">🥈</div>
+        <div class="rank-model-name">Hierarchical Stage-1 LR</div>
+        <span class="rank-algo-tag tag-hierarchical">HIER</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:99.1%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.9396</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.9922</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">LogisticRegression</span></div>
+            <div class="detail-row"><span class="detail-key">solver</span><span class="detail-val amber">saga</span></div>
+            <div class="detail-row"><span class="detail-key">class_weight</span><span class="detail-val green">balanced</span></div>
+            <div class="detail-row"><span class="detail-key">C</span><span class="detail-val">1.0</span></div>
+            <div class="detail-row"><span class="detail-key">stage</span><span class="detail-val">1 of 2 (binary)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">TF-IDF word</span></div>
+            <div class="detail-row"><span class="detail-key">features</span><span class="detail-val">50,000</span></div>
+            <div class="detail-row"><span class="detail-key">ngrams</span><span class="detail-val">(1, 2)</span></div>
+            <div class="detail-row"><span class="detail-key">sublinear_tf</span><span class="detail-val green">True</span></div>
+            <div class="detail-row"><span class="detail-key">frozen</span><span class="detail-val green">Yes (FrozenVectorizer)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (locked test set)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9396</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val green">0.9239</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val green">0.9554</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9922</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR F1</span><span class="detail-val red">0.4317</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR Δ</span><span class="detail-val red">−0.5080</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_5b.py</span></div>
+            <div class="detail-row"><span class="detail-key">eval file</span><span class="detail-val">Task_5c.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val amber">~180 min (Stage 1)</span></div>
+            <div class="detail-row"><span class="detail-key">pipeline</span><span class="detail-val">2-stage hierarchical</span></div>
+            <div class="detail-row"><span class="detail-key">saved pkl</span><span class="detail-val blue">h_stage1_clf.pkl</span></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Hierarchical pipeline:</strong> Stage 1 classifies reliable vs fake (binary). Stage 2 routes fake articles into 4 subtypes (credibility/style/ideology/fringe). Stage 1 evaluated independently here.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Second-best FNC F1 (0.9396)</strong> — edges NB by +0.0127 with same vectorizer size. LR(saga) outperforms standalone word-LR and SVM.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Largest domain gap (−0.5080)</strong> — worse LIAR transfer than all other models. Saga LR fine-tunes tightly on FNC vocabulary, which doesn't carry to LIAR political statements.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LIAR AUC = 0.5180 (near random) confirms that the model is not capturing any transferable signal — pure boilerplate memorisation.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LinearSVC attempted first (Task_5a planning) but took 6h+ on 50k features. Switched to LR(saga) which converged in ~180 min. saga is designed for large sparse text matrices.</span></div>
+        </div>
+      </div>
+    </div><!-- end Hierarchical row -->
+
+    <!-- ══ RANK 3 — Word+Char Combined LR ══ -->
+    <div class="rank-row rank-3" data-f1="0.9376" data-auc="0.9896" data-speed="192" data-fake="0.9209" id="row-combined">
+      <div class="rank-header" onclick="toggleRow('row-combined')">
+        <div class="rank-badge">🥉</div>
+        <div class="rank-model-name">Word + Char Combined LR</div>
+        <span class="rank-algo-tag tag-char">CHAR</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:98.9%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.9376</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.9896</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">LogisticRegression</span></div>
+            <div class="detail-row"><span class="detail-key">solver</span><span class="detail-val amber">saga</span></div>
+            <div class="detail-row"><span class="detail-key">class_weight</span><span class="detail-val green">balanced</span></div>
+            <div class="detail-row"><span class="detail-key">C</span><span class="detail-val">1.0</span></div>
+            <div class="detail-row"><span class="detail-key">max_iter</span><span class="detail-val">100</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">word TF-IDF</span><span class="detail-val">50,000 features</span></div>
+            <div class="detail-row"><span class="detail-key">char TF-IDF</span><span class="detail-val">100,000 features</span></div>
+            <div class="detail-row"><span class="detail-key">combined</span><span class="detail-val green">150,000 total (hstack)</span></div>
+            <div class="detail-row"><span class="detail-key">char ngrams</span><span class="detail-val">(3, 6)</span></div>
+            <div class="detail-row"><span class="detail-key">frozen</span><span class="detail-val green">Yes (FrozenVectorizer)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (locked test set)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9376</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val green">0.9209</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val green">0.9542</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9896</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR F1</span><span class="detail-val red">0.4851</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR Δ</span><span class="detail-val red">−0.4525</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_5a.py</span></div>
+            <div class="detail-row"><span class="detail-key">eval file</span><span class="detail-val">Task_5c.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val red">192 min</span></div>
+            <div class="detail-row"><span class="detail-key">convergence</span><span class="detail-val amber">100 iters (warning)</span></div>
+            <div class="detail-row"><span class="detail-key">saved pkl</span><span class="detail-val blue">combined_svm.pkl</span></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Char n-grams don't close the domain gap:</strong> LIAR F1=0.4851 (Δ=−0.4525) is worse than NB (−0.3988). Char 3–6-grams capture site boilerplate (ad-wall patterns, subscription form snippets) just as word n-grams do — different surface form, same root cause.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Combined model (C) outperforms char-only (B):</strong> word+char F1=0.9376 vs char-only=0.8892 on FNC test — word features still dominate the signal.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>ConvergenceWarning at max_iter=100:</strong> saga hit the iteration cap on 150k features. Results are slightly suboptimal; a higher max_iter would likely yield a marginal gain on FNC but not on LIAR.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>scipy.sparse.hstack combines 50k word + 100k char features → 150k sparse matrix. Memory efficient; no dense conversion required.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LinearSVC failed on this feature set (dual=True: >6h; dual=False: >2h). saga is specifically designed for large sparse classification and completed in 192 min.</span></div>
+        </div>
+      </div>
+    </div><!-- end Combined row -->
+
+    <!-- ══ RANK 4 — NB ══ -->
+    <div class="rank-row rank-4" data-f1="0.9269" data-auc="0.9818" data-speed="0.3" data-fake="0.9039" id="row-nb">
+      <div class="rank-header" onclick="toggleRow('row-nb')">
+        <div class="rank-badge">#4</div>
+        <div class="rank-model-name">ComplementNB</div>
+        <span class="rank-algo-tag tag-nb">NB</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:97.7%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.9269</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.9818</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="val-best-badge">★ Best Domain Gap</span>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">ComplementNB</span></div>
+            <div class="detail-row"><span class="detail-key">alpha</span><span class="detail-val">0.05</span></div>
+            <div class="detail-row"><span class="detail-key">norm</span><span class="detail-val green">False ← fixed</span></div>
+            <div class="detail-row"><span class="detail-key">fit_prior</span><span class="detail-val">True</span></div>
+            <div class="detail-row"><span class="detail-key">design</span><span class="detail-val">trains on ¬class</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">TF-IDF</span></div>
+            <div class="detail-row"><span class="detail-key">features</span><span class="detail-val">50,000</span></div>
+            <div class="detail-row"><span class="detail-key">ngrams</span><span class="detail-val">(1, 2)</span></div>
+            <div class="detail-row"><span class="detail-key">sublinear_tf</span><span class="detail-val green">True</span></div>
+            <div class="detail-row"><span class="detail-key">norm</span><span class="detail-val">l2</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (test set)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9269</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val">0.9039</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val green">0.9499</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9818</span></div>
+            <div class="detail-row"><span class="detail-key">Accuracy</span><span class="detail-val">0.9153</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_2b.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val green">0.3 sec ★</span></div>
+            <div class="detail-row"><span class="detail-key">text col</span><span class="detail-val">tokens_stemmed</span></div>
+            <div class="detail-row"><span class="detail-key">saved pkl</span><span class="detail-val blue">nb_tfidf.pkl</span></div>
+          </div>
+        </div>
+        <div class="confusion-table">
+          <div class="confusion-table-title">Confusion Matrix — Test Set (row-normalised · recall per class)</div>
+          <table class="cm-tbl">
+            <tr>
+              <td></td>
+              <td class="cm-col-hdr">Predicted: RELIABLE</td>
+              <td class="cm-col-hdr">Predicted: FAKE</td>
+            </tr>
+            <tr>
+              <td class="cm-row-lbl">True:<br>RELIABLE</td>
+              <td class="cm-q tn">
+                <div class="cm-qlabel">✓ True Negative</div>
+                <div class="cm-qcount">60,160</div>
+                <div class="cm-qpct">95.6% of actual Reliable</div>
+                <div class="cm-qlay">Real news passed through — lowest FP of all models</div>
+              </td>
+              <td class="cm-q fp">
+                <div class="cm-qlabel">✗ False Positive</div>
+                <div class="cm-qcount">2,787</div>
+                <div class="cm-qpct">4.4% of actual Reliable</div>
+                <div class="cm-qlay">Real articles blocked — fewest false alarms</div>
+              </td>
+            </tr>
+            <tr>
+              <td class="cm-row-lbl">True:<br>FAKE</td>
+              <td class="cm-q fn">
+                <div class="cm-qlabel">⚠ False Negative</div>
+                <div class="cm-qcount">3,562</div>
+                <div class="cm-qpct">10.7% of actual Fake</div>
+                <div class="cm-qlay">Fake slips through — trades higher FN for lowest FP</div>
+              </td>
+              <td class="cm-q tp">
+                <div class="cm-qlabel">✓ True Positive</div>
+                <div class="cm-qcount">29,846</div>
+                <div class="cm-qpct">89.3% of actual Fake</div>
+                <div class="cm-qlay">Fake caught — NB #2 on macro F1 (0.9269)</div>
+              </td>
+            </tr>
+          </table>
+          <div class="cm-watchstrip">
+            <div class="cm-wi good"><span>Lowest FP:</span><strong>2,787 (best of all models)</strong></div>
+            <div class="cm-wi good"><span>Speed:</span><strong>0.3 sec train — fastest model</strong></div>
+            <div class="cm-wi warn"><span>LIAR Δ:</span><strong>−0.3988 ★ smallest domain gap</strong></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes + Bug History</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Double-norm collapse bug (fixed):</strong> <code>TfidfVectorizer(norm='l2')</code> + <code>ComplementNB(norm=True)</code> → all weights collapsed to 0.0000. F1-fake was only 0.22. Fix: set <code>norm=False</code> in NB config.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Fastest model:</strong> 0.3 seconds training time. Ideal for rapid iteration and report baselines.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>ComplementNB is designed for imbalanced text: trains each class on the <em>complement</em> (all other classes). Better than MultinomialNB for skewed data.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Boilerplate leakage confirmed:</strong> top fake tokens = "adblock", "pleas whitelist" (ad-blocker popups). Top reliable = "pleas reenter", "robot click" (NYT subscription forms).</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>Alpha=0.05 optimal for this dataset size (742k rows, min_df=5 filter). Lower alpha = overfits rare tokens.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LIAR domain transfer: macro F1 = 0.5281 (Δ = −0.3988, AUC = 0.5481) — smallest domain gap of all models.</span></div>
+        </div>
+      </div>
+    </div><!-- end NB row -->
+
+    <!-- ══ RANK 5 — SVM ══ -->
+    <div class="rank-row rank-5" data-f1="0.923" data-auc="0.9844" data-speed="2502" data-fake="0.980" id="row-svm">
+      <div class="rank-header" onclick="toggleRow('row-svm')">
+        <div class="rank-badge">#5</div>
+        <div class="rank-model-name">TF-IDF + SVM</div>
+        <span class="rank-algo-tag tag-svm">SVM</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:97.2%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.923</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.984</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">LinearSVC</span></div>
+            <div class="detail-row"><span class="detail-key">calibration</span><span class="detail-val">CalibratedCV</span></div>
+            <div class="detail-row"><span class="detail-key">class_weight</span><span class="detail-val green">balanced</span></div>
+            <div class="detail-row"><span class="detail-key">C</span><span class="detail-val">1.0 (default)</span></div>
+            <div class="detail-row"><span class="detail-key">max_iter</span><span class="detail-val">1,000</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">TF-IDF</span></div>
+            <div class="detail-row"><span class="detail-key">features</span><span class="detail-val">50,000</span></div>
+            <div class="detail-row"><span class="detail-key">ngrams</span><span class="detail-val">(1, 2)</span></div>
+            <div class="detail-row"><span class="detail-key">sublinear_tf</span><span class="detail-val green">True</span></div>
+            <div class="detail-row"><span class="detail-key">min_df</span><span class="detail-val">5</span></div>
+            <div class="detail-row"><span class="detail-key">norm</span><span class="detail-val">l2</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (val)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9230</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val green">0.9800</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val">0.9000</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9844</span></div>
+            <div class="detail-row"><span class="detail-key">Accuracy</span><span class="detail-val">~0.940</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_3.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val amber">41.7 min</span></div>
+            <div class="detail-row"><span class="detail-key">solver</span><span class="detail-val">liblinear</span></div>
+            <div class="detail-row"><span class="detail-key">parallelism</span><span class="detail-val">cv=5 folds</span></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Best F1-fake (0.980)</strong> of all models — LinearSVC with <code>class_weight='balanced'</code> and high-dim TF-IDF finds the tightest margin.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Boilerplate leakage detected:</strong> top reliable tokens = "advertis continu", "read main" (ad-wall text). Same root cause as NB.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>CalibratedClassifierCV wraps LinearSVC to enable ROC-AUC scoring (LinearSVC has no <code>predict_proba</code>).</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LIAR domain transfer: macro F1 dropped to 0.4283 (Δ = −0.4947, AUC = 0.5182) — boilerplate tokens don't generalise.</span></div>
+        </div>
+      </div>
+    </div><!-- end SVM row -->
+
+    <!-- ══ RANK 6 — LR ══ -->
+    <div class="rank-row rank-6" data-f1="0.917" data-auc="0.9759" data-speed="120" data-fake="0.870" id="row-lr">
+      <div class="rank-header" onclick="toggleRow('row-lr')">
+        <div class="rank-badge">#6</div>
+        <div class="rank-model-name">BoW + Logistic Regression</div>
+        <span class="rank-algo-tag tag-lr">LR</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:96.5%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val val-f1">0.917</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val val-auc">0.976</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">LogisticRegression</span></div>
+            <div class="detail-row"><span class="detail-key">solver</span><span class="detail-val">lbfgs</span></div>
+            <div class="detail-row"><span class="detail-key">class_weight</span><span class="detail-val green">balanced</span></div>
+            <div class="detail-row"><span class="detail-key">max_iter</span><span class="detail-val">1,000</span></div>
+            <div class="detail-row"><span class="detail-key">C</span><span class="detail-val">1.0 (default)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Vectoriser</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">CountVectorizer</span></div>
+            <div class="detail-row"><span class="detail-key">mode</span><span class="detail-val">binary=True</span></div>
+            <div class="detail-row"><span class="detail-key">features</span><span class="detail-val">10,000</span></div>
+            <div class="detail-row"><span class="detail-key">ngrams</span><span class="detail-val">(1, 1)</span></div>
+            <div class="detail-row"><span class="detail-key">stop_words</span><span class="detail-val">None (upstream)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (val)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val green">0.9168</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val">0.8700</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val green">0.9600</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val blue">0.9759</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Training</div>
+            <div class="detail-row"><span class="detail-key">task file</span><span class="detail-val">Task_2.py</span></div>
+            <div class="detail-row"><span class="detail-key">train time</span><span class="detail-val green">~2 min</span></div>
+            <div class="detail-row"><span class="detail-key">text col</span><span class="detail-val">tokens_stemmed</span></div>
+            <div class="detail-row"><span class="detail-key">LIAR F1</span><span class="detail-val red">0.4191</span></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Key Notes</div>
+          <div class="detail-note"><span class="dot">▸</span><span><strong>Only 10k features</strong> (BoW unigrams) yet within 0.006 of SVM with 50k TF-IDF bigrams — very efficient baseline.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>Best F1-reliable (0.9600) — conservative model biased toward reliable class; misses more fakes than SVM.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>LIAR domain transfer: macro F1 = 0.4191 (Δ = −0.4977). Generalisation confirmed poor across all models.</span></div>
+        </div>
+      </div>
+    </div><!-- end LR row -->
+
+    <!-- ══ RANK 5 — Majority baseline ══ -->
+    <div class="rank-row rank-baseline" data-f1="0.258" data-auc="0.500" data-speed="0.01" data-fake="0.000" id="row-baseline">
+      <div class="rank-header" onclick="toggleRow('row-baseline')">
+        <div class="rank-badge" style="font-size:14px;color:#374151">—</div>
+        <div class="rank-model-name" style="color:#6b7280">Majority Baseline</div>
+        <span class="rank-algo-tag tag-baseline">DUMMY</span>
+        <div class="f1-bar-wrap">
+          <div class="f1-bar-track"><div class="f1-bar-fill" style="width:27.2%"></div></div>
+          <div class="f1-bar-label">Macro F1 · relative</div>
+        </div>
+        <div class="rank-metrics">
+          <div class="rank-metric">
+            <div class="rank-metric-val" style="color:#6b7280">0.258</div>
+            <div class="rank-metric-lbl">Macro F1</div>
+          </div>
+          <div class="rank-metric">
+            <div class="rank-metric-val" style="color:#6b7280">0.500</div>
+            <div class="rank-metric-lbl">AUC</div>
+          </div>
+        </div>
+        <span class="expand-arrow">▾</span>
+      </div>
+      <div class="rank-detail">
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="detail-card-title">Algorithm</div>
+            <div class="detail-row"><span class="detail-key">type</span><span class="detail-val">DummyClassifier</span></div>
+            <div class="detail-row"><span class="detail-key">strategy</span><span class="detail-val">most_frequent</span></div>
+            <div class="detail-row"><span class="detail-key">predicts</span><span class="detail-val red">reliable (always)</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Metrics (val)</div>
+            <div class="detail-row"><span class="detail-key">Macro F1</span><span class="detail-val red">0.2580</span></div>
+            <div class="detail-row"><span class="detail-key">F1-fake</span><span class="detail-val red">0.0000</span></div>
+            <div class="detail-row"><span class="detail-key">F1-reliable</span><span class="detail-val">0.7780</span></div>
+            <div class="detail-row"><span class="detail-key">AUC-ROC</span><span class="detail-val">0.5000</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-card-title">Purpose</div>
+            <div class="detail-row"><span class="detail-key">role</span><span class="detail-val">lower bound</span></div>
+            <div class="detail-row"><span class="detail-key">gap to MLP</span><span class="detail-val green">+0.692</span></div>
+            <div class="detail-row"><span class="detail-key">val class dist.</span><span class="detail-val">63.7% reliable</span></div>
+          </div>
+        </div>
+        <div class="detail-notes">
+          <div class="detail-notes-title">Interpretation</div>
+          <div class="detail-note"><span class="dot">▸</span><span>Always predicts <strong>reliable</strong> (majority class at 63.7% of val set). F1-fake = 0.000 because no fake articles are ever predicted.</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>Sets the floor: any model scoring below 0.258 macro F1 is worse than doing nothing. All trained models beat this by a wide margin (+0.642 to +0.692).</span></div>
+          <div class="detail-note"><span class="dot">▸</span><span>Evaluated in <code>Task_4.py</code> as part of the FrozenVectorizer / anti-leakage eval framework.</span></div>
+        </div>
+      </div>
+    </div><!-- end baseline row -->
+
+  </div><!-- end leaderboard-list -->
+
+  <!-- ── Domain transfer section ── -->
+  <div class="section-div">Domain Transfer — FNC → LIAR</div>
+  <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px 24px;margin-bottom:28px;">
+    <div style="font-size:13px;color:#94a3b8;line-height:1.8;margin-bottom:16px;">
+      All 7 models were evaluated on the <strong style="color:#e2e8f0">LIAR dataset</strong> (out-of-domain) after training on FakeNewsCorpus. The FNC models learn website boilerplate features (adblock popups, subscription forms) that do not exist in LIAR's political statements. Result: ~50pp domain gap across all models. <strong style="color:#e2e8f0">NB retains the smallest gap (−0.3988)</strong> — char n-grams (Task_5a) did not improve generalisation; they encode boilerplate at the character level too. The hierarchical LR (Task_5b) shows the largest gap (−0.5080), confirming that high-capacity saga-trained models overfit FNC-specific vocabulary.
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;">
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">LR (BoW) — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#f87171;">0.4191</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.4977 from FNC</div>
+      </div>
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">SVM — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#f87171;">0.4283</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.4947 from FNC</div>
+      </div>
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Hier. LR (Task_5b) — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#f87171;">0.4317</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.5080 from FNC ✗ largest gap</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Word+Char LR (Task_5a) — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#f87171;">0.4851</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.4525 from FNC</div>
+      </div>
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">MLP — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#f87171;">0.5070</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.4415 from FNC</div>
+      </div>
+      <div style="background:#0f1117;border:1px solid #263348;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">NB — LIAR</div>
+        <div style="font-size:22px;font-weight:900;color:#fbbf24;">0.5281</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Δ = −0.3988 from FNC ★ smallest gap</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Task_5b Hierarchical section ── -->
+  <div class="section-div">Task_5b — Hierarchical Pipeline</div>
+  <div style="background:#1e293b;border:1px solid #4f46e5;border-radius:12px;padding:20px 24px;margin-bottom:28px;">
+    <div style="font-size:13px;color:#94a3b8;line-height:1.8;margin-bottom:16px;">
+      The hierarchical pipeline routes articles through two stages: <strong style="color:#e2e8f0">Stage 1</strong> is a binary reliable/fake classifier; <strong style="color:#e2e8f0">Stage 2</strong> classifies fake articles into four subtypes (A=credibility, B=style, C=ideology, D=fringe/conspiracy). Stage 1 slightly beats the standalone LR model.
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px;">
+      <div style="background:#0f1117;border:1px solid #4338ca;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Stage 1 — Binary (reliable/fake)</div>
+        <div style="font-size:22px;font-weight:900;color:#4ade80;">0.9369</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Macro F1 · F1-fake=0.9196 · F1-rel=0.9542 · AUC=0.9902</div>
+      </div>
+      <div style="background:#0f1117;border:1px solid #4338ca;border-radius:8px;padding:12px 16px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Stage 2 — 4-class fake subtypes</div>
+        <div style="font-size:22px;font-weight:900;color:#fbbf24;">0.6630</div>
+        <div style="font-size:12px;color:#475569;margin-top:2px;">Macro F1 across subtypes</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+      <div style="background:#0a2e1a;border:1px solid #166534;border-radius:6px;padding:8px 12px;">
+        <div style="font-size:10px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;">A — Credibility</div>
+        <div style="font-size:18px;font-weight:900;color:#4ade80;">0.90</div>
+      </div>
+      <div style="background:#1c1005;border:1px solid #78350f;border-radius:6px;padding:8px 12px;">
+        <div style="font-size:10px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;">B — Style</div>
+        <div style="font-size:18px;font-weight:900;color:#fbbf24;">0.51</div>
+      </div>
+      <div style="background:#0a2e1a;border:1px solid #166534;border-radius:6px;padding:8px 12px;">
+        <div style="font-size:10px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;">C — Ideology</div>
+        <div style="font-size:18px;font-weight:900;color:#4ade80;">0.91</div>
+      </div>
+      <div style="background:#1a0707;border:1px solid #7f1d1d;border-radius:6px;padding:8px 12px;">
+        <div style="font-size:10px;font-weight:800;color:#475569;letter-spacing:1px;text-transform:uppercase;">D — Fringe (hardest)</div>
+        <div style="font-size:18px;font-weight:900;color:#f87171;">0.33</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:24px;padding-top:16px;border-top:1px solid #1e293b;font-size:12px;color:#475569;text-align:center;">
+    Copenhagen University · Principles of Programming · 5 models evaluated · Task_4 test-set locked · 2026-03-23
+  </div>
+
+</div>
+
+<script>
+  function toggleRow(id) {
+    const row = document.getElementById(id);
+    row.classList.toggle('open');
+  }
+
+  const SORT_FIELDS = {
+    f1:    { attr: 'data-f1',    dir: -1 },
+    auc:   { attr: 'data-auc',   dir: -1 },
+    fake:  { attr: 'data-fake',  dir: -1 },
+    speed: { attr: 'data-speed', dir:  1 },  // ascending: lower = faster
+  };
+  let currentSort = 'f1';
+
+  function setSort(field) {
+    currentSort = field;
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('sort-' + field).classList.add('active');
+    sortLeaderboard(field);
+  }
+
+  function sortLeaderboard(field) {
+    const list = document.getElementById('leaderboard-list');
+    const rows = [...list.querySelectorAll('.rank-row')];
+    const { attr, dir } = SORT_FIELDS[field];
+
+    rows.sort((a, b) => {
+      const va = parseFloat(a.getAttribute(attr));
+      const vb = parseFloat(b.getAttribute(attr));
+      return dir * (vb - va);
+    });
+
+    // Update rank badges and class
+    const medals = ['🥇','🥈','🥉','#4','#5','#6','—'];
+    const rankClasses = ['rank-1','rank-2','rank-3','rank-4','rank-5','rank-6','rank-baseline'];
+
+    rows.forEach((row, i) => {
+      list.appendChild(row);
+      // Remove all rank classes
+      rankClasses.forEach(rc => row.classList.remove(rc));
+      // Assign new rank class (baseline always stays baseline)
+      if (row.id === 'row-baseline') {
+        row.classList.add('rank-baseline');
+        row.querySelector('.rank-badge').textContent = '—';
+      } else {
+        row.classList.add(rankClasses[i]);
+        row.querySelector('.rank-badge').textContent = medals[i];
+      }
+    });
+
+    // Update F1 bar widths relative to max
+    if (field === 'f1' || field === 'auc' || field === 'fake') {
+      const vals = rows.map(r => parseFloat(r.getAttribute(attr)));
+      const maxVal = Math.max(...vals);
+      rows.forEach(r => {
+        const v = parseFloat(r.getAttribute(attr));
+        const pct = maxVal > 0 ? (v / maxVal * 100).toFixed(1) : 0;
+        r.querySelector('.f1-bar-fill').style.width = pct + '%';
+      });
+    }
+  }
+</script>
+
+<script>
+/* Confusion matrix colorizer — value-mapped HSL, WCAG AA verified (≥4.5:1 at all intensities) */
+(function () {
+  function computeColors(pct, type) {
+    var h, intensity;
+    if (type === 'tn' || type === 'tp') {
+      h = 142;
+      intensity = Math.max(0, Math.min(1, (pct - 75) / 25));
+    } else if (type === 'fp') {
+      h = 32;
+      intensity = Math.max(0, Math.min(1, pct / 15));
+    } else {
+      h = 0;
+      intensity = Math.max(0, Math.min(1, pct / 18));
+    }
+    var bgS  = Math.round(12 + intensity * 62);
+    var bgL  = Math.round(5  + intensity * 11);
+    var txtL = Math.round(62 + intensity * 18);
+    var bdrS = Math.round(20 + intensity * 50);
+    var bdrL = Math.round(18 + intensity * 22);
+    return {
+      bg:     'hsl(' + h + ',' + bgS  + '%,' + bgL  + '%)',
+      border: 'hsl(' + h + ',' + bdrS + '%,' + bdrL + '%)',
+      text:   'hsl(' + h + ',80%,' + txtL + '%)'
+    };
+  }
+
+  function colorize() {
+    document.querySelectorAll('.cm-q').forEach(function (cell) {
+      var pctEl = cell.querySelector('.cm-qpct');
+      if (!pctEl) return;
+      var m = pctEl.textContent.match(/([\d.]+)%/);
+      if (!m) return;
+      var type = ['tn','fp','fn','tp']
+                   .find(function (c) { return cell.classList.contains(c); });
+      if (!type) return;
+      var c = computeColors(parseFloat(m[1]), type);
+      cell.style.background  = c.bg;
+      cell.style.borderColor = c.border;
+      cell.style.setProperty('--cm-text', c.text);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', colorize);
+  } else {
+    colorize();
+  }
+})();
+</script>
+</body>
+</html>

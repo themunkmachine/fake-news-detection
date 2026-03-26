@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pipeline Decision Tree</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #080d16;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 16px;
+    padding: 32px 24px;
+    min-height: 100vh;
+  }
+  h1 {
+    text-align: center;
+    font-size: 18px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  .subtitle {
+    text-align: center;
+    color: #475569;
+    font-size: 14px;
+    margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 32px;
+    padding: 12px 20px;
+    background: #0f1623;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .legend-swatch {
+    width: 28px; height: 14px; border-radius: 3px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── TREE SPINE ── */
+  .tree {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 1100px;
+    margin: 0 auto;
+    gap: 0;
+  }
+
+  /* ── CONNECTOR ── */
+  .conn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    z-index: 1;
+  }
+  .conn-line { width: 2px; height: 18px; background: #2a3d52; }
+  .conn-label {
+    background: #111c2a;
+    border: 1px solid #2a3d52;
+    border-radius: 4px;
+    padding: 2px 10px;
+    font-size: 13px;
+    color: #64748b;
+    white-space: nowrap;
+  }
+
+  /* ── STAGE ROW: main node center, optionals L+R ── */
+  .stage-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+  }
+  .stage-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .stage-side {
+    flex: 0 0 200px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  /* ── MAIN NODE (implemented) ── */
+  .node {
+    background: #111d2e;
+    border: 2px solid #2563eb;
+    border-radius: 10px;
+    padding: 12px 16px;
+    width: 100%;
+    max-width: 500px;
+  }
+  .node-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #1d4ed8;
+    color: #bfdbfe;
+    margin-bottom: 6px;
+  }
+  .node-title { font-size: 16px; font-weight: 700; color: #e2e8f0; margin-bottom: 3px; }
+  .node-desc  { font-size: 13px; color: #64748b; line-height: 1.5; }
+
+  /* ── OPTIONAL SIDE NODE ── */
+  .opt {
+    background: #100a1e;
+    border: 2px dashed #7c3aed;
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .opt-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #4c1d95;
+    color: #ddd6fe;
+    margin-bottom: 5px;
+  }
+  .opt-title { font-size: 14px; font-weight: 700; color: #c4b5fd; margin-bottom: 2px; }
+  .opt-desc  { font-size: 13px; color: #64748b; line-height: 1.4; }
+
+  /* ── DOMAIN SIDE NODES ── */
+  .opt-fin  { background: #071a0a; border-color: #16a34a; }
+  .opt-fin  .opt-tag { background: #14532d; color: #86efac; }
+  .opt-fin  .opt-title { color: #4ade80; }
+
+  .opt-bio  { background: #071518; border-color: #0891b2; }
+  .opt-bio  .opt-tag { background: #164e63; color: #67e8f9; }
+  .opt-bio  .opt-title { color: #22d3ee; }
+
+  .opt-qnt  { background: #170711; border-color: #db2777; }
+  .opt-qnt  .opt-tag { background: #831843; color: #fbcfe8; }
+  .opt-qnt  .opt-title { color: #f472b6; }
+
+  /* ── PARALLEL BLOCK ── */
+  .parallel {
+    width: 100%;
+    background: #0a0900;
+    border: 2px solid #b45309;
+    border-radius: 12px;
+    padding: 14px 14px 10px;
+  }
+  .parallel-head {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #f59e0b;
+    margin-bottom: 12px;
+  }
+  .parallel-grid {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pcard {
+    border-radius: 8px;
+    padding: 9px 12px;
+    border: 2px solid;
+    flex: 1;
+    min-width: 120px;
+    max-width: 175px;
+  }
+  .pcard-impl { background: #0b1624; border-color: #2563eb; }
+  .pcard-opt  { background: #100a1e; border-color: #7c3aed; border-style: dashed; }
+  .pcard-run  { background: #0a1208; border-color: #16a34a; }
+  .pcard-poor { background: #1a0d0d; border-color: #7f1d1d; }
+  .pc-badge {
+    font-size: 12px; font-weight: 800; letter-spacing: 1px;
+    padding: 1px 6px; border-radius: 3px; margin-bottom: 5px;
+    display: inline-block;
+  }
+  .pc-badge-impl { background: #1d4ed8; color: #bfdbfe; }
+  .pc-badge-opt  { background: #4c1d95; color: #ddd6fe; }
+  .pc-badge-run  { background: #14532d; color: #86efac; }
+  .pc-badge-poor { background: #7f1d1d; color: #fecaca; }
+  .pc-title { font-size: 14px; font-weight: 700; color: #e2e8f0; margin-bottom: 3px; }
+  .pc-desc  { font-size: 12px; color: #64748b; line-height: 1.4; }
+
+  /* ── DOMAIN INJECTION SECTION ── */
+  .domain-section {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .domain-divider {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #475569;
+    border-top: 2px dashed #1e293b;
+    padding: 14px 0 14px;
+    text-transform: uppercase;
+  }
+  .domain-row { display: flex; gap: 14px; }
+  .domain-card {
+    flex: 1;
+    border-radius: 10px;
+    padding: 16px;
+    border: 2px dashed;
+  }
+  .domain-head {
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .domain-sub {
+    font-size: 13px;
+    opacity: 0.65;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+  .di { font-size: 13px; margin: 4px 0; padding: 4px 10px; border-radius: 4px; line-height: 1.5; }
+
+  /* Finance */
+  .dc-fin { background: #06130a; border-color: #16a34a; }
+  .dc-fin .domain-head { color: #4ade80; }
+  .dc-fin .di { background: #071f0c; color: #86efac; }
+
+  /* Life Science */
+  .dc-bio { background: #061215; border-color: #0891b2; }
+  .dc-bio .domain-head { color: #22d3ee; }
+  .dc-bio .di { background: #071e24; color: #67e8f9; }
+
+  /* Quantum */
+  .dc-qnt { background: #130610; border-color: #db2777; }
+  .dc-qnt .domain-head { color: #f472b6; }
+  .dc-qnt .di { background: #1f0719; color: #fbcfe8; }
+
+  /* ── TOGGLE BAR ── */
+  .toggle-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    max-width: 900px;
+    margin: 0 auto 20px;
+    padding: 10px 20px;
+    background: #0f1623;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+  }
+  .toggle-bar-label { color: #475569; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-right: 4px; }
+  .toggle-item { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .toggle-item input[type="checkbox"] { display: none; }
+  .toggle-pill {
+    width: 40px; height: 22px; background: #1e293b;
+    border-radius: 11px; position: relative;
+    transition: background .2s; border: 1px solid #334155;
+    flex-shrink: 0;
+  }
+  .toggle-pill::after {
+    content: ''; position: absolute; width: 16px; height: 16px;
+    background: #475569; border-radius: 50%; top: 2px; left: 2px;
+    transition: transform .2s, background .2s;
+  }
+  .toggle-item input:checked + .toggle-pill { background: #1e3a5f; border-color: #1e40af; }
+  .toggle-item input:checked + .toggle-pill::after { transform: translateX(18px); background: #7dd3fc; }
+  .toggle-text { font-size: 13px; font-weight: 600; color: #475569; transition: color .2s; }
+  .toggle-item input:checked ~ .toggle-text { color: #93c5fd; }
+
+  /* ── HIDE RULES ── */
+  body.hide-optional [data-cat="optional"] { display: none !important; }
+  body.hide-verticals .stage-side { display: none !important; }
+  body.hide-verticals .domain-section { display: none !important; }
+  body.hide-critical [data-cat="critical"] { display: none !important; }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<h1 style="margin-top:24px;">⬡ Pipeline Decision Tree</h1>
+<p class="subtitle">implemented pipeline · parallel processing breakouts · optional expansions · domain injections</p>
+
+<!-- TOGGLE BAR -->
+<div class="toggle-bar">
+  <span class="toggle-bar-label">View</span>
+
+  <label class="toggle-item" title="Show/hide OPTIONAL side expansion nodes">
+    <input type="checkbox" id="tog-optional" checked onchange="applyToggles()">
+    <span class="toggle-pill"></span>
+    <span class="toggle-text">⋯ Optional</span>
+  </label>
+
+  <label class="toggle-item" title="Show/hide vertical side panels + bottom domain sections">
+    <input type="checkbox" id="tog-verticals" checked onchange="applyToggles()">
+    <span class="toggle-pill"></span>
+    <span class="toggle-text">↔ Verticals</span>
+  </label>
+
+  <label class="toggle-item" title="Show/hide optional expansion cards inside parallel blocks">
+    <input type="checkbox" id="tog-critical" checked onchange="applyToggles()">
+    <span class="toggle-pill"></span>
+    <span class="toggle-text">⚡ Critical Ideas</span>
+  </label>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#111d2e;border:2px solid #2563eb;"></div>
+    <span style="color:#93c5fd">Implemented</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#0a0900;border:2px solid #b45309;"></div>
+    <span style="color:#fcd34d">Parallel processed</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#100a1e;border:2px dashed #7c3aed;"></div>
+    <span style="color:#c4b5fd">Optional expansion</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#071a0a;border:2px dashed #16a34a;"></div>
+    <span style="color:#4ade80">Domain: Finance</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#071518;border:2px dashed #0891b2;"></div>
+    <span style="color:#22d3ee">Domain: Life Science</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#170711;border:2px dashed #db2777;"></div>
+    <span style="color:#f472b6">Domain: Quantum</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#0a1208;border:2px solid #16a34a;"></div>
+    <span style="color:#86efac">Currently running</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-swatch" style="background:#1a0d0d;border:2px solid #7f1d1d;"></div>
+    <span style="color:#fca5a5">Implemented — poor result</span>
+  </div>
+</div>
+
+<div class="tree">
+
+  <!-- ══ 1. DATA INGESTION ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt opt-fin">
+        <span class="opt-tag">FINANCE</span>
+        <div class="opt-title">SEC / EDGAR + Bloomberg</div>
+        <div class="opt-desc">10-K, 10-Q, 8-K filings · earnings call transcripts · Reuters financial feeds</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">DATA</div>
+        <div class="node-title">FakeNewsCorpus — Raw Input</div>
+        <div class="node-desc">995,000 articles · 11 label classes · columns: content, type, scraped_at · CSV 5.4 GB</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt opt-bio">
+        <span class="opt-tag">LIFE SCIENCE</span>
+        <div class="opt-title">PubMed + bioRxiv</div>
+        <div class="opt-desc">Abstracts · preprints · retracted papers · pharma press releases</div>
+      </div>
+      <div class="opt opt-qnt">
+        <span class="opt-tag">QUANTUM</span>
+        <div class="opt-title">arXiv q-ph + tech blogs</div>
+        <div class="opt-desc">Quantum computing papers · vendor press releases · hype articles</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">raw text → content column</div><div class="conn-line"></div></div>
+
+  <!-- ══ 2. PREPROCESSING ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Lemmatization (spaCy)</div>
+        <div class="opt-desc">Preserves morphology — better for formal financial/scientific text than stemming</div>
+      </div>
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Named Entity Extraction</div>
+        <div class="opt-desc">PERSON · ORG · GPE as source credibility features — who is quoted?</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">P1</div>
+        <div class="node-title">Task_1.py — Clean + Stem</div>
+        <div class="node-desc">SnowballStemmer English · stopwords removed · regex clean · chunked 20k rows · multiprocessing Pool · stemmed_1m.csv</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt opt-fin">
+        <span class="opt-tag">FINANCE</span>
+        <div class="opt-title">Financial NER</div>
+        <div class="opt-desc">Ticker / CUSIP normalization · earnings date tagging · forward-looking statement detection</div>
+      </div>
+      <div class="opt opt-bio">
+        <span class="opt-tag">LIFE SCIENCE</span>
+        <div class="opt-title">scispaCy Medical NER</div>
+        <div class="opt-desc">MeSH controlled vocabulary · drug / gene / disease extraction · statistical claim tagging (p-value, CI, n=)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">tokens_stemmed · type · scraped_at</div><div class="conn-line"></div></div>
+
+  <!-- ══ 3. SPLITTING ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Stratified K-Fold (k=5)</div>
+        <div class="opt-desc">More stable metric estimates · 5× compute · sklearn StratifiedKFold</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">P1</div>
+        <div class="node-title">datasplit.py — Temporal Stratified Split</div>
+        <div class="node-desc">Sort by scraped_at · 80/10/10 · reliable undersampled (median cap) · val = true distribution 99,500 rows · test LOCKED</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">TimeSeriesSplit (rolling)</div>
+        <div class="opt-desc">sklearn TimeSeriesSplit · strict temporal ordering per fold · no future leakage</div>
+      </div>
+      <div class="opt opt-fin">
+        <span class="opt-tag">FINANCE</span>
+        <div class="opt-title">Earnings Cycle Split</div>
+        <div class="opt-desc">Split by Q1/Q2/Q3/Q4 windows · prevents look-ahead bias in market-moving news</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">train.parquet · val.parquet · test.parquet (locked)</div><div class="conn-line"></div></div>
+
+  <!-- ══ 4. BINARISATION (DECISION POINT) ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Multi-Class (11 labels)</div>
+        <div class="opt-desc">Keep all type classes as separate targets — requires different evaluation metrics</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">STEP</div>
+        <div class="node-title">Label Binarisation — type → binary</div>
+        <div class="node-desc">reliable = 0 (39,032 train) · all 10 other classes = 1 (618,637 train) · unknown dropped · ratio 1:15.8</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Hierarchical Labelling</div>
+        <div class="opt-desc">Stage 1: real / fake · Stage 2: fake subtype (bias · satire · conspiracy · clickbait)</div>
+      </div>
+      <div class="opt opt-qnt">
+        <span class="opt-tag">QUANTUM</span>
+        <div class="opt-title">Hype Score Label</div>
+        <div class="opt-desc">Continuous score 0–1 · ratio of speculative language to cited claims · regression target</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">label column (0/1) + tokens_stemmed</div><div class="conn-line"></div></div>
+
+  <!-- ══ 5. PARALLEL FEATURE EXTRACTION ══ -->
+  <div class="parallel">
+    <div class="parallel-head">⑂ &nbsp; PARALLEL — FEATURE EXTRACTION &nbsp; ⑂</div>
+    <div class="parallel-grid">
+      <div class="pcard pcard-impl">
+        <span class="pc-badge pc-badge-impl">IMPL</span>
+        <div class="pc-title">Bag-of-Words</div>
+        <div class="pc-desc">CountVectorizer · binary=True · 10k vocab · Task_2</div>
+      </div>
+      <div class="pcard pcard-impl">
+        <span class="pc-badge pc-badge-impl">IMPL</span>
+        <div class="pc-title">TF-IDF</div>
+        <div class="pc-desc">50k features · bigrams (1,2) · sublinear_tf · l2 norm · Task_3 / 2b / 3b</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">Char n-grams</div>
+        <div class="pc-desc">analyzer=char_wb · (3,5) · captures ALL CAPS, punctuation abuse — stylistic fake markers</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">Word2Vec / GloVe</div>
+        <div class="pc-desc">300-d dense embeddings · mean pooling · semantic similarity across vocabulary</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">BERT Tokenizer</div>
+        <div class="pc-desc">bert-base-uncased · sub-word tokens · 512 token max · positional encoding · GPU req.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">sparse / dense feature matrix X_train · X_val</div><div class="conn-line"></div></div>
+
+  <!-- ══ 6. PARALLEL CLASSIFIERS ══ -->
+  <div class="parallel">
+    <div class="parallel-head">⑂ &nbsp; PARALLEL — CLASSIFIER TRAINING &nbsp; ⑂</div>
+    <div class="parallel-grid">
+      <div class="pcard pcard-impl">
+        <span class="pc-badge pc-badge-impl">IMPL ✓</span>
+        <div class="pc-title">Logistic Regression</div>
+        <div class="pc-desc">liblinear · C=1 · class_weight=balanced · Task_2 · macro F1 = 0.917</div>
+      </div>
+      <div class="pcard pcard-impl">
+        <span class="pc-badge pc-badge-impl">IMPL ✓</span>
+        <div class="pc-title">LinearSVC</div>
+        <div class="pc-desc">C=1 · calibrated (sigmoid cv=3) · Task_3 · macro F1 = 0.923 · AUC = 0.984</div>
+      </div>
+      <div class="pcard pcard-poor">
+        <span class="pc-badge pc-badge-poor">IMPL ✗</span>
+        <div class="pc-title">ComplementNB</div>
+        <div class="pc-desc">alpha=0.05 · norm=True · Task_2b · macro F1 = 0.61 · collapsed to reliable bias</div>
+      </div>
+      <div class="pcard pcard-run">
+        <span class="pc-badge pc-badge-run">RUNNING ▶</span>
+        <div class="pc-title">MLP 512→256→128</div>
+        <div class="pc-desc">adam · alpha=0.001 · sample_weight · early_stop · Task_3b · iter 1 acc=0.946</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">Ensemble Stack</div>
+        <div class="pc-desc">LR + SVM + MLP → LogReg meta-learner · sklearn StackingClassifier · expected +0.01–0.02 macro F1</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">XGBoost</div>
+        <div class="pc-desc">Gradient boosting on TF-IDF matrix · scale_pos_weight for 1:15.8 imbalance</div>
+      </div>
+      <div class="pcard pcard-opt" data-cat="critical">
+        <span class="pc-badge pc-badge-opt">OPTIONAL</span>
+        <div class="pc-title">BERT Fine-tune</div>
+        <div class="pc-desc">bert-base-uncased · 3 epochs · GPU required · expected macro F1 ≈ 0.96+ · HuggingFace Trainer</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">trained pkl files + metrics.json per model</div><div class="conn-line"></div></div>
+
+  <!-- ══ 7. HYPERPARAMETER SEARCH (optional parallel) ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Optuna Bayesian Search</div>
+        <div class="opt-desc">50 trials · maximize val macro F1 · pruning via MedianPruner · ~2h for SVM</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">P4</div>
+        <div class="node-title">Task_4.py — Evaluation</div>
+        <div class="node-desc">FNC test macro F1=0.923 · LIAR cross-domain macro F1=0.428 · domain gap Δ=−0.495 · majority benchmark = 0.258</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Additional Cross-Domain</div>
+        <div class="opt-desc">FEVER (fact verification) · FakeNewsNet (PolitiFact) · CoAID (COVID-19)</div>
+      </div>
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">LIME / SHAP Explainability</div>
+        <div class="opt-desc">Per-prediction token attribution — mandatory for finance / life science regulated deployments</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="conn"><div class="conn-line"></div><div class="conn-label">results_table.png · domain_gap_delta.json</div><div class="conn-line"></div></div>
+
+  <!-- ══ 8. REPORT ══ -->
+  <div class="stage-row">
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Temporal Drift Analysis</div>
+        <div class="opt-desc">Retrain monthly slices · track F1 decay as news language evolves over time</div>
+      </div>
+    </div>
+    <div class="stage-center">
+      <div class="node">
+        <div class="node-tag">P5</div>
+        <div class="node-title">report.tex — Final Report</div>
+        <div class="node-desc">arXiv format · max 6 pages · FNC numbers ready · LIAR gap ready · MLP results pending</div>
+      </div>
+    </div>
+    <div class="stage-side">
+      <div class="opt" data-cat="optional">
+        <span class="opt-tag">OPTIONAL</span>
+        <div class="opt-title">Interactive Dashboard</div>
+        <div class="opt-desc">Streamlit or Gradio app · live prediction · threshold slider · token attribution display</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 9. DOMAIN INJECTION EXPANSIONS ══ -->
+  <div class="domain-section">
+    <div class="domain-divider">⬡ &nbsp; HIGH-LEVEL DOMAIN INJECTION EXPANSIONS (OPTIONAL) &nbsp; ⬡</div>
+    <div class="domain-row">
+
+      <div class="domain-card dc-fin">
+        <div class="domain-head">📈 Finance</div>
+        <div class="domain-sub">Market manipulation detection · earnings misrepresentation · insider signal classification</div>
+        <div class="di">SEC EDGAR 10-K / 10-Q / 8-K filings corpus</div>
+        <div class="di">Earnings call transcript NLP (BloombergGPT)</div>
+        <div class="di">FinBERT domain-adapted embeddings</div>
+        <div class="di">Ticker / CUSIP entity normalization layer</div>
+        <div class="di">Earnings cycle-aware temporal split</div>
+        <div class="di">Price movement correlation as weak label</div>
+        <div class="di">Regulatory: SEC safe-harbour + forward-looking statement flags</div>
+        <div class="di">LIME / SHAP attribution — audit trail required</div>
+      </div>
+
+      <div class="domain-card dc-bio">
+        <div class="domain-head">🧬 Life Science</div>
+        <div class="domain-sub">Medical misinformation · predatory journals · misrepresented clinical trial results</div>
+        <div class="di">PubMed + bioRxiv + Retraction Watch corpus</div>
+        <div class="di">scispaCy medical NER pipeline</div>
+        <div class="di">BioBERT / PubMedBERT embeddings</div>
+        <div class="di">MeSH controlled vocabulary features</div>
+        <div class="di">Statistical claim extraction (p-value, CI, n=)</div>
+        <div class="di">Citation density + journal impact factor features</div>
+        <div class="di">Retraction cross-check (Retraction Watch API)</div>
+        <div class="di">Regulatory: FDA / EMA claim compliance signals</div>
+      </div>
+
+      <div class="domain-card dc-qnt">
+        <div class="domain-head">⚛ Quantum</div>
+        <div class="domain-sub">Quantum hype detection · qubit count manipulation · timeline exaggeration classification</div>
+        <div class="di">arXiv quant-ph + q-ph corpus</div>
+        <div class="di">Quantum vocabulary normalization layer</div>
+        <div class="di">SciBERT / MatBERT domain embeddings</div>
+        <div class="di">Qubit count + fidelity claim extraction</div>
+        <div class="di">Author institution prestige signal</div>
+        <div class="di">Hype score vs. peer citation ratio feature</div>
+        <div class="di">Breakthrough claim temporal validation (was it reproduced?)</div>
+        <div class="di">Quantum advantage claim severity scoring</div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- end .tree -->
+
+<script>
+  function applyToggles() {
+    document.body.classList.toggle('hide-optional', !document.getElementById('tog-optional').checked);
+    document.body.classList.toggle('hide-verticals', !document.getElementById('tog-verticals').checked);
+    document.body.classList.toggle('hide-critical', !document.getElementById('tog-critical').checked);
+  }
+</script>
+</body>
+</html>

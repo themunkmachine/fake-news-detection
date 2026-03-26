@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FNC Pipeline — Command Center</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f1117;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 16px;
+    min-height: 100vh;
+  }
+
+  /* ── Main layout ── */
+  .page { padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+
+  .page-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: #f1f5f9;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .page-subtitle {
+    font-size: 14px;
+    color: #64748b;
+    margin-bottom: 32px;
+  }
+
+  /* ── Grid ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .span-2 { grid-column: span 2; }
+
+  /* ── Cards ── */
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #263348;
+    padding-bottom: 8px;
+  }
+
+  /* ── Stat readout cards ── */
+  .stat-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-label { font-size: 11px; color: #64748b; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .stat-value { font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .stat-sub   { font-size: 12px; color: #64748b; }
+  .stat-green { color: #4ade80; }
+  .stat-blue  { color: #7dd3fc; }
+  .stat-yellow{ color: #fbbf24; }
+  .stat-red   { color: #f87171; }
+  .stat-card.border-green { border-color: #166534; }
+  .stat-card.border-blue  { border-color: #1e40af; }
+  .stat-card.border-yellow{ border-color: #92400e; }
+  .stat-card.border-red   { border-color: #7f1d1d; }
+
+  /* ── Model leaderboard ── */
+  .model-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 90px 90px 90px 90px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .model-row.header {
+    font-size: 11px;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #334155;
+    margin-bottom: 8px;
+  }
+  .model-row.best { background: #0d2e1e; border: 1px solid #166534; }
+  .model-row.good { background: #0c1a2e; border: 1px solid #1e3a5f; }
+  .model-row.poor { background: #2d1018; border: 1px solid #7f1d1d; }
+  .model-row.baseline { background: #1c1a0a; border: 1px solid #713f12; }
+  .rank { font-size: 13px; font-weight: 800; color: #94a3b8; }
+  .rank.gold   { color: #fbbf24; }
+  .rank.silver { color: #94a3b8; }
+  .rank.bronze { color: #c2692c; }
+  .model-name { font-weight: 700; color: #e2e8f0; font-size: 14px; }
+  .model-tag  { font-size: 11px; color: #64748b; }
+  .metric-val { font-weight: 700; text-align: right; font-size: 14px; }
+  .metric-good { color: #4ade80; }
+  .metric-ok   { color: #fbbf24; }
+  .metric-bad  { color: #f87171; }
+  .metric-na   { color: #475569; font-style: italic; }
+
+  /* ── Task status table ── */
+  .task-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 120px 1fr;
+    gap: 10px;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 3px;
+  }
+  .task-row.header {
+    font-size: 11px; font-weight: 800; color: #64748b;
+    text-transform: uppercase; letter-spacing: 1px;
+    border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 8px;
+  }
+  .task-tag {
+    font-size: 12px; font-weight: 800; padding: 2px 8px;
+    border-radius: 4px; text-align: center;
+  }
+  .tag-p1   { background: #1e40af; color: #dbeafe; }
+  .tag-p2   { background: #6d28d9; color: #ede9fe; }
+  .tag-p3   { background: #065f46; color: #d1fae5; }
+  .tag-p4   { background: #92400e; color: #fef3c7; }
+  .tag-p5   { background: #881337; color: #ffe4e6; }
+  .tag-util { background: #374151; color: #f3f4f6; }
+  .task-name { font-weight: 600; color: #e2e8f0; }
+  .task-result { font-size: 13px; color: #94a3b8; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 700; padding: 2px 10px;
+    border-radius: 20px; white-space: nowrap;
+  }
+  .badge-done    { background: #14532d; color: #4ade80; border: 1px solid #166534; }
+  .badge-partial { background: #422006; color: #fbbf24; border: 1px solid #92400e; }
+  .badge-warn    { background: #3b1515; color: #f87171; border: 1px solid #7f1d1d; }
+
+  /* ── Domain gap panel ── */
+  .gap-bar-wrap { margin: 10px 0; }
+  .gap-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .gap-bar { height: 20px; border-radius: 4px; background: #334155; overflow: hidden; position: relative; }
+  .gap-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 700; }
+  .gap-fnc  { background: #166534; color: #4ade80; }
+  .gap-liar { background: #92400e; color: #fef3c7; }
+
+  /* ── Alert box ── */
+  .alert {
+    border-radius: 8px; padding: 12px 16px; font-size: 14px;
+    line-height: 1.6; margin-bottom: 12px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert-warn { background: #2d1f02; border: 1px solid #92400e; color: #fbbf24; }
+  .alert-info { background: #0c1f38; border: 1px solid #1e40af; color: #93c5fd; }
+  .alert-ok   { background: #052e16; border: 1px solid #166534; color: #86efac; }
+  .alert-err  { background: #2d0a0a; border: 1px solid #7f1d1d; color: #fca5a5; }
+
+  /* ── Next steps ── */
+  .next-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 10px 12px; border-radius: 6px; margin-bottom: 6px;
+    background: #162032; border: 1px solid #1e3a5f;
+  }
+  .next-num {
+    font-size: 13px; font-weight: 800; color: #7dd3fc;
+    background: #1e3a5f; padding: 2px 8px; border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .next-text { font-size: 14px; color: #e2e8f0; line-height: 1.5; }
+  .next-cmd  { font-size: 12px; color: #4ade80; background: #0a1a0d; border: 1px solid #166534;
+               padding: 2px 8px; border-radius: 4px; display: inline-block; margin-top: 4px; }
+
+  /* ── Degani principle strip ── */
+  .principle-strip {
+    background: #12101e; border: 1px solid #4f46e5;
+    border-radius: 8px; padding: 12px 16px; font-size: 13px;
+    color: #a5b4fc; line-height: 1.6; margin-bottom: 20px;
+  }
+  .principle-strip strong { color: #c4b5fd; }
+
+  /* ── Section divider ── */
+  .section-divider {
+    font-size: 11px; font-weight: 800; letter-spacing: 3px;
+    text-transform: uppercase; color: #475569;
+    margin: 28px 0 14px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-divider::after {
+    content: ''; flex: 1; height: 1px; background: #1e293b;
+  }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<div class="page">
+
+  <div class="page-title">⬡ Fake News Detection — Command Center</div>
+  <div class="page-subtitle">Copenhagen University · Principles of Programming · FakeNewsCorpus · 995,000 articles · 2026-03-22</div>
+
+  <div class="principle-strip">
+    <strong>Design principle (Degani §9):</strong> To help users cope with walk-in interfaces, the underlying structure of the human-machine interaction must be made apparent. This dashboard makes the pipeline state, model performance, and recovery paths unambiguous at a glance.
+  </div>
+
+  <!-- ── TOP STAT READOUTS ── -->
+  <div class="grid-4">
+    <div class="stat-card border-green">
+      <div class="stat-label">Best Model — Macro F1</div>
+      <div class="stat-value stat-green">0.950</div>
+      <div class="stat-sub">MLP 512→256→128 · val set</div>
+    </div>
+    <div class="stat-card border-blue">
+      <div class="stat-label">Best AUC</div>
+      <div class="stat-value stat-blue">0.990</div>
+      <div class="stat-sub">MLP Neural Net · ROC area</div>
+    </div>
+    <div class="stat-card border-yellow">
+      <div class="stat-label">Domain Gap (FNC→LIAR)</div>
+      <div class="stat-value stat-yellow">−0.497</div>
+      <div class="stat-sub">SVM: FNC 0.923 → LIAR 0.428</div>
+    </div>
+    <div class="stat-card border-red">
+      <div class="stat-label">Majority Baseline Floor</div>
+      <div class="stat-value stat-red">0.258</div>
+      <div class="stat-sub">DummyClassifier · always-fake</div>
+    </div>
+  </div>
+
+  <!-- ── ALERTS ── -->
+  <div class="alert alert-ok">
+    <span class="alert-icon">✓</span>
+    <div><strong>FNC evaluation complete.</strong> All 4 models trained and evaluated on locked test set (99,500 rows). MLP is best model: macro F1=0.950, AUC=0.9903. Report numbers are ready.</div>
+  </div>
+  <div class="alert alert-ok">
+    <span class="alert-icon">✓</span>
+    <div><strong>ComplementNB fixed and rerun.</strong> norm=False resolved the double-norm collapse. macro F1: 0.6100 → 0.9000 (+0.29). Now 4th in leaderboard. Both NB and SVM top features reveal boilerplate leakage — confirmed dataset-wide.</div>
+  </div>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ</span>
+    <div><strong>Pipeline complete.</strong> All 4 models evaluated on FNC test set + LIAR. <code>main.tex</code> (arXiv template) fully written. Remaining: fill in author names/KUIDs and run <code>pdflatex main.tex</code>.</div>
+  </div>
+
+  <!-- ── MODEL LEADERBOARD ── -->
+  <div class="section-divider">Model Leaderboard — Validation Set</div>
+  <div class="card">
+    <div class="card-title">All models ranked by macro F1 · val.parquet (96,463 rows) unless noted</div>
+    <div class="model-row header">
+      <div>Rank</div><div>Model</div><div>Macro F1</div><div>F1-fake</div><div>F1-rel</div><div>AUC</div>
+    </div>
+    <div class="model-row best">
+      <div class="rank gold">①</div>
+      <div><div class="model-name">MLP Neural Net</div><div class="model-tag">Task_3b · TF-IDF 50k + MLP 512→256→128 · 12 epochs · 81 min</div></div>
+      <div class="metric-val metric-good">0.9500</div>
+      <div class="metric-val metric-good">0.9600</div>
+      <div class="metric-val metric-good">0.9400</div>
+      <div class="metric-val metric-good">0.9903</div>
+    </div>
+    <div class="model-row good">
+      <div class="rank silver">②</div>
+      <div><div class="model-name">TF-IDF + LinearSVC</div><div class="model-tag">Task_3 · TF-IDF 50k + SVM C=1.0 · 32 min · FNC test set</div></div>
+      <div class="metric-val metric-good">0.9230</div>
+      <div class="metric-val metric-good">0.9040</div>
+      <div class="metric-val metric-good">0.9419</div>
+      <div class="metric-val metric-good">0.9844</div>
+    </div>
+    <div class="model-row good">
+      <div class="rank bronze">③</div>
+      <div><div class="model-name">BoW + Logistic Regression</div><div class="model-tag">Task_2 · CountVec 10k binary + LR liblinear · 4 min · FNC test set</div></div>
+      <div class="metric-val metric-ok">0.9168</div>
+      <div class="metric-val metric-ok">0.8954</div>
+      <div class="metric-val metric-good">0.9382</div>
+      <div class="metric-val metric-ok">0.9759</div>
+    </div>
+    <div class="model-row good">
+      <div class="rank" style="color:#94a3b8">④</div>
+      <div><div class="model-name">ComplementNB</div><div class="model-tag">Task_2b · TF-IDF 50k + CNB alpha=0.05, norm=False · 0.3s train</div></div>
+      <div class="metric-val metric-ok">0.9000</div>
+      <div class="metric-val metric-ok">0.8400</div>
+      <div class="metric-val metric-good">0.9600</div>
+      <div class="metric-val metric-ok">0.9723</div>
+    </div>
+    <div class="model-row baseline">
+      <div class="rank" style="color:#475569">—</div>
+      <div><div class="model-name" style="color:#64748b">Majority Baseline (floor)</div><div class="model-tag">DummyClassifier always-fake · FNC test set</div></div>
+      <div class="metric-val metric-bad">0.2575</div>
+      <div class="metric-val metric-bad">0.5149</div>
+      <div class="metric-val metric-bad">0.0000</div>
+      <div class="metric-na">n/a</div>
+    </div>
+  </div>
+
+  <!-- ── DOMAIN GAP ── -->
+  <div class="section-divider">Cross-Domain Evaluation — FNC Test → LIAR</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">BoW + LR — Domain Gap Δ = −0.498</div>
+      <div class="gap-bar-wrap">
+        <div class="gap-label"><span>FNC test</span><span>0.9168</span></div>
+        <div class="gap-bar"><div class="gap-fill gap-fnc" style="width:91.68%">0.917</div></div>
+      </div>
+      <div class="gap-bar-wrap">
+        <div class="gap-label"><span>LIAR (unseen domain)</span><span>0.4191</span></div>
+        <div class="gap-bar"><div class="gap-fill gap-liar" style="width:41.91%">0.419</div></div>
+      </div>
+      <div style="font-size:12px;color:#f87171;margin-top:10px;">54% macro F1 drop — vocabulary and style mismatch</div>
+    </div>
+    <div class="card">
+      <div class="card-title">TF-IDF + SVM — Domain Gap Δ = −0.495</div>
+      <div class="gap-bar-wrap">
+        <div class="gap-label"><span>FNC test</span><span>0.9230</span></div>
+        <div class="gap-bar"><div class="gap-fill gap-fnc" style="width:92.30%">0.923</div></div>
+      </div>
+      <div class="gap-bar-wrap">
+        <div class="gap-label"><span>LIAR (unseen domain)</span><span>0.4283</span></div>
+        <div class="gap-bar"><div class="gap-fill gap-liar" style="width:42.83%">0.428</div></div>
+      </div>
+      <div style="font-size:12px;color:#f87171;margin-top:10px;">54% macro F1 drop — site boilerplate leaked into features</div>
+    </div>
+  </div>
+
+  <!-- ── TASK STATUS ── -->
+  <div class="section-divider">Task Status Table</div>
+  <div class="card">
+    <div class="card-title">All pipeline modules — current state</div>
+    <div class="task-row header">
+      <div>Tag</div><div>Module</div><div>Status</div><div>Result / Notes</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p1" style="background:#1e293b;color:#94a3b8;">P1</span></div>
+      <div class="task-name">preprocessing.py — Shared Stemmer</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">SnowballStemmer + STOPWORDS singleton — imported by Task_1 &amp; Task_4 (DRY fix)</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p1">P1</span></div>
+      <div class="task-name">Task_1.py — Clean + Stem</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">stemmed_1m.csv — 995k rows, SnowballStemmer</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p1">P1</span></div>
+      <div class="task-name">datasplit.py — Temporal Split</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">train=742k / val=99.5k / test=99.5k (80/10/10)</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p2">P2</span></div>
+      <div class="task-name">Task_2.py — BoW + LR</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">macro F1=0.917 · AUC=0.976 · FNC test</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p2">P2b</span></div>
+      <div class="task-name">Task_2b.py — ComplementNB</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">macro F1=0.900 · AUC=0.9723 · norm=False fix applied</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p3">P3</span></div>
+      <div class="task-name">Task_3.py — TF-IDF + SVM</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">macro F1=0.923 · AUC=0.984 · FNC test</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p3">P3b</span></div>
+      <div class="task-name">Task_3b.py — MLP Neural Net</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">macro F1=0.950 · AUC=0.990 · BEST MODEL · 12 epochs · 81 min</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p4">P4</span></div>
+      <div class="task-name">Task_4.py — Evaluation</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">All 4 models on FNC test + LIAR · MLP best FNC 0.9485 · NB smallest gap −0.399</div>
+    </div>
+    <div class="task-row">
+      <div><span class="task-tag tag-p5">P5</span></div>
+      <div class="task-name">main.tex — Final Report</div>
+      <div><span class="badge badge-done">✓ Done</span></div>
+      <div class="task-result">arXiv template · all 5 parts written · fill author names then pdflatex</div>
+    </div>
+  </div>
+
+  <!-- ── NEXT STEPS ── -->
+  <div class="section-divider">Recommended Next Steps</div>
+  <div class="next-item">
+    <div class="next-num">1</div>
+    <div class="next-text">
+      <strong>Fill author info in main.tex</strong> — replace <code>[Name]</code>, <code>[KUID]</code>, <code>[email]</code>, group number, and contribution percentages
+    </div>
+  </div>
+  <div class="next-item">
+    <div class="next-num">2</div>
+    <div class="next-text">
+      <strong>Compile report PDF</strong> — run twice so cross-references resolve
+      <div><span class="next-cmd">pdflatex main.tex &amp;&amp; pdflatex main.tex</span></div>
+    </div>
+  </div>
+  <div class="next-item">
+    <div class="next-num">3</div>
+    <div class="next-text">
+      <strong>Submit</strong> — upload PDF + code zip to the course portal
+    </div>
+  </div>
+
+  <!-- ── SYSTEM INFO ── -->
+  <div class="section-divider">Pipeline Configuration</div>
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Data</div>
+      <div style="font-size:14px;line-height:1.8;color:#94a3b8;">
+        Source: FakeNewsCorpus<br>
+        Rows: 995,000<br>
+        Labels: 11 classes → binary<br>
+        Text col: tokens_stemmed<br>
+        Stemmer: SnowballStemmer (en)<br>
+        Split: 80 / 10 / 10 temporal
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Features</div>
+      <div style="font-size:14px;line-height:1.8;color:#94a3b8;">
+        BoW: CountVec 10k binary<br>
+        TF-IDF: 50k · bigrams (1,2)<br>
+        sublinear_tf=True<br>
+        min_df=5 · max_df=0.95<br>
+        norm=l2 · stop_words=None<br>
+        (stopwords removed upstream)
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Class Balance</div>
+      <div style="font-size:14px;line-height:1.8;color:#94a3b8;">
+        Train reliable: 39,032 (5.3%)<br>
+        Train fake: 618,637 (94.7%)<br>
+        Ratio: 1 : 15.8<br>
+        Strategy: class_weight=balanced<br>
+        MLP: compute_sample_weight<br>
+        Test: true distribution (65% rel)
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:32px;padding-top:16px;border-top:1px solid #1e293b;font-size:12px;color:#475569;text-align:center;">
+    Copenhagen University · Principles of Programming · FakeNewsCorpus Pipeline · 2026-03-22
+  </div>
+
+</div>
+</body>
+</html>

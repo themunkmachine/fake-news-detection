@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TF-IDF Settings</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f1117;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 12px;
+    padding: 28px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 6px;
+    font-weight: 400;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 10px;
+    color: #475569;
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+
+  .card {
+    border-radius: 12px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid #334155;
+  }
+  .badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 5px;
+    letter-spacing: 1px;
+  }
+  .badge-simple   { background: #1d4ed8; color: #bfdbfe; }
+  .badge-advanced { background: #7c3aed; color: #ede9fe; }
+
+  .card-title { font-size: 13px; color: #f1f5f9; font-weight: 600; flex: 1; }
+  .card-note  { font-size: 10px; color: #64748b; }
+
+  /* code block at top of card */
+  .code-block {
+    background: #0f172a;
+    padding: 12px 18px;
+    border-bottom: 1px solid #1e293b;
+    font-size: 11px;
+    color: #7dd3fc;
+    line-height: 1.7;
+  }
+  .code-block .fn   { color: #c084fc; }
+  .code-block .key  { color: #60a5fa; }
+  .code-block .val  { color: #34d399; }
+  .code-block .cmt  { color: #475569; }
+
+  /* param rows */
+  .params { padding: 10px 0; }
+  .param-row {
+    display: grid;
+    grid-template-columns: 160px 90px 1fr;
+    align-items: start;
+    gap: 10px;
+    padding: 9px 18px;
+    border-bottom: 1px solid #0f172a;
+    transition: background 0.15s;
+  }
+  .param-row:hover { background: #263248; }
+  .param-row:last-child { border-bottom: none; }
+
+  .param-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: #60a5fa;
+  }
+  .param-value {
+    font-size: 11px;
+    color: #34d399;
+    font-weight: 700;
+  }
+  .param-value.warn { color: #fbbf24; }
+  .param-value.muted { color: #64748b; }
+
+  .param-desc {
+    font-size: 10.5px;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+  .param-desc strong {
+    color: #e2e8f0;
+    font-weight: 600;
+  }
+  .param-desc .tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 4px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .tag-perf  { background: #14532d; color: #86efac; }
+  .tag-mem   { background: #7c2d12; color: #fdba74; }
+  .tag-noise { background: #1e1b4b; color: #a5b4fc; }
+  .tag-skiena{ background: #4a1d96; color: #ddd6fe; }
+
+  /* comparison footer */
+  .compare {
+    max-width: 980px;
+    margin: 20px auto 0;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .compare-header {
+    padding: 10px 18px;
+    background: #263248;
+    border-bottom: 1px solid #334155;
+    font-size: 11px;
+    color: #94a3b8;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
+    border-bottom: 1px solid #1e293b;
+  }
+  .compare-grid.header-row { background: #0f172a; }
+  .cg-cell {
+    padding: 8px 14px;
+    font-size: 10.5px;
+    border-right: 1px solid #1e293b;
+    color: #94a3b8;
+  }
+  .cg-cell:last-child { border-right: none; }
+  .compare-grid.header-row .cg-cell { color: #64748b; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; }
+  .cg-cell.label { color: #60a5fa; font-weight: 600; }
+  .cg-cell.good  { color: #34d399; }
+  .cg-cell.warn  { color: #fbbf24; }
+  .cg-cell.bad   { color: #f87171; }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<h1 style="margin-top:24px;">TF-IDF Vectorizer — Settings Reference</h1>
+<div class="subtitle">lowercase removed — already handled by Task_1.py cleaning pipeline</div>
+
+<div class="grid">
+
+  <!-- ── SIMPLE ── -->
+  <div class="card">
+    <div class="card-header">
+      <span class="badge badge-simple">SIMPLE</span>
+      <span class="card-title">Baseline Config</span>
+      <span class="card-note">drop-in replacement for BoW</span>
+    </div>
+    <div class="code-block">
+      <span class="fn">TfidfVectorizer</span>(<br>
+      &nbsp;&nbsp;<span class="key">max_features</span> = <span class="val">10_000</span>,&nbsp;&nbsp;<span class="cmt"># same as BoW baseline</span><br>
+      &nbsp;&nbsp;<span class="key">sublinear_tf</span>&nbsp;= <span class="val">True</span>,&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># only change from BoW</span><br>
+      &nbsp;&nbsp;<span class="key">norm</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="val">'l2'</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># standard</span><br>
+      )
+    </div>
+    <div class="params">
+      <div class="param-row">
+        <span class="param-name">max_features</span>
+        <span class="param-value">10,000</span>
+        <span class="param-desc"><strong>Same vocabulary as BoW.</strong> The 10,000 most common words across all articles. Safe starting point — matches your existing baseline exactly so you can see the pure TF-IDF gain. <span class="tag tag-perf">comparable</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">sublinear_tf</span>
+        <span class="param-value">True</span>
+        <span class="param-desc"><strong>The key upgrade over BoW.</strong> A word appearing 100× is not 100× more important than one appearing once. Log-scale makes it ~5× more important instead. Recommended by Skiena ch. 12. <span class="tag tag-skiena">Skiena</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">ngram_range</span>
+        <span class="param-value muted">(1,1) default</span>
+        <span class="param-desc"><strong>Single words only.</strong> "breaking" and "news" are separate features. Keeps matrix small and fast — good for a first run.</span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">min_df</span>
+        <span class="param-value muted">1 default</span>
+        <span class="param-desc"><strong>Keep everything.</strong> Including rare typos and one-off names. Fine for baseline — you want to see raw performance first.</span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">max_df</span>
+        <span class="param-value muted">1.0 default</span>
+        <span class="param-desc"><strong>Keep all words.</strong> Even words that appear in almost every article. Some near-universal words may dilute signal.</span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">norm</span>
+        <span class="param-value">'l2'</span>
+        <span class="param-desc"><strong>Rescale each article to the same length.</strong> A 5,000-word article and a 50-word article are treated equally. Essential for logistic regression and SVM. <span class="tag tag-skiena">Skiena</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ADVANCED ── -->
+  <div class="card">
+    <div class="card-header">
+      <span class="badge badge-advanced">ADVANCED</span>
+      <span class="card-title">Recommended Config — P3</span>
+      <span class="card-note">for LinearSVC + bigrams</span>
+    </div>
+    <div class="code-block">
+      <span class="fn">TfidfVectorizer</span>(<br>
+      &nbsp;&nbsp;<span class="key">max_features</span> = <span class="val">50_000</span>,&nbsp;&nbsp;<span class="cmt"># 5× bigger vocab</span><br>
+      &nbsp;&nbsp;<span class="key">ngram_range</span>&nbsp;&nbsp;= <span class="val">(1, 2)</span>,&nbsp;&nbsp;<span class="cmt"># words + phrases</span><br>
+      &nbsp;&nbsp;<span class="key">sublinear_tf</span>&nbsp;= <span class="val">True</span>,&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># log scale</span><br>
+      &nbsp;&nbsp;<span class="key">min_df</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="val">5</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># prune noise</span><br>
+      &nbsp;&nbsp;<span class="key">max_df</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="val">0.95</span>,&nbsp;&nbsp;&nbsp;<span class="cmt"># drop near-stopwords</span><br>
+      &nbsp;&nbsp;<span class="key">norm</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <span class="val">'l2'</span>,&nbsp;&nbsp;&nbsp;<span class="cmt"># standard</span><br>
+      )
+    </div>
+    <div class="params">
+      <div class="param-row">
+        <span class="param-name">max_features</span>
+        <span class="param-value">50,000</span>
+        <span class="param-desc"><strong>5× larger vocabulary.</strong> Captures rare but highly informative words that the 10k baseline missed. More signal for minority classes like <em>hate</em> and <em>junksci</em>. Uses ~4× more RAM but well within 24 GB. <span class="tag tag-mem">+memory</span> <span class="tag tag-perf">+signal</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">sublinear_tf</span>
+        <span class="param-value">True</span>
+        <span class="param-desc"><strong>Same as simple — always on.</strong> Log-scale term frequency. A word appearing 1,000× in a fake article gets a score of 7, not 1,000. Prevents one repeated word from dominating. <span class="tag tag-skiena">Skiena</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">ngram_range</span>
+        <span class="param-value">(1, 2)</span>
+        <span class="param-desc"><strong>Words AND two-word phrases.</strong> "breaking news", "fake report", "sources say" become single features. Phrases carry much stronger signal than individual words. Biggest single improvement for fake-news text. <span class="tag tag-perf">+signal</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">min_df</span>
+        <span class="param-value">5</span>
+        <span class="param-desc"><strong>Drop words seen in fewer than 5 articles.</strong> Removes typos, one-off proper nouns, and scraping artefacts that would otherwise waste vocabulary slots. Especially helpful for bigrams which multiply noise. <span class="tag tag-noise">noise filter</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">max_df</span>
+        <span class="param-value warn">0.95</span>
+        <span class="param-desc"><strong>Drop words in more than 95% of articles.</strong> Catches near-universal filler words that NLTK stopwords missed — words like "said", "would", "also" that appear everywhere and add no discriminative power. <span class="tag tag-noise">noise filter</span></span>
+      </div>
+      <div class="param-row">
+        <span class="param-name">norm</span>
+        <span class="param-value">'l2'</span>
+        <span class="param-desc"><strong>Same as simple — always on.</strong> Every article vector gets rescaled to length 1. This is what makes cosine similarity work and keeps LinearSVC numerically stable across articles of different lengths. <span class="tag tag-skiena">Skiena</span></span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end grid -->
+
+<!-- ── COMPARISON TABLE ── -->
+<div class="compare">
+  <div class="compare-header">Expected impact vs BoW baseline (F1-fake=0.972, F1-rel=0.67)</div>
+  <div class="compare-grid header-row">
+    <div class="cg-cell">Config</div>
+    <div class="cg-cell">Est. F1-fake</div>
+    <div class="cg-cell">Est. F1-rel</div>
+    <div class="cg-cell">Train time</div>
+    <div class="cg-cell">RAM usage</div>
+  </div>
+  <div class="compare-grid">
+    <div class="cg-cell label">BoW baseline</div>
+    <div class="cg-cell">0.972</div>
+    <div class="cg-cell">0.67</div>
+    <div class="cg-cell">4 min</div>
+    <div class="cg-cell">~500 MB</div>
+  </div>
+  <div class="compare-grid">
+    <div class="cg-cell label">Simple TF-IDF</div>
+    <div class="cg-cell good">~0.974</div>
+    <div class="cg-cell good">~0.70</div>
+    <div class="cg-cell good">~4 min</div>
+    <div class="cg-cell good">~500 MB</div>
+  </div>
+  <div class="compare-grid">
+    <div class="cg-cell label">Advanced TF-IDF</div>
+    <div class="cg-cell good">~0.977</div>
+    <div class="cg-cell good">~0.74</div>
+    <div class="cg-cell warn">~8 min</div>
+    <div class="cg-cell warn">~2 GB</div>
+  </div>
+  <div class="compare-grid">
+    <div class="cg-cell label">Advanced + LinearSVC</div>
+    <div class="cg-cell good" style="color:#4ade80;font-weight:700">~0.980</div>
+    <div class="cg-cell good" style="color:#4ade80;font-weight:700">~0.77</div>
+    <div class="cg-cell warn">~10 min</div>
+    <div class="cg-cell warn">~2 GB</div>
+  </div>
+</div>
+
+</body>
+</html>

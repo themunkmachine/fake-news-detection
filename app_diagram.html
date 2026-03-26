@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pipeline Map</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #080c14;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+/* ── VIEW BAR ── */
+.view-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 40px; background: #0d1117; border-bottom: 1px solid #1e293b;
+}
+.view-label { font-size: 11px; color: #475569; font-family: 'SF Mono', monospace; }
+.vbtn {
+  font-family: 'SF Mono', monospace; font-size: 11px; font-weight: 600;
+  padding: 5px 14px; border-radius: 6px; border: 1px solid #334155;
+  background: #1e293b; color: #64748b; cursor: pointer; transition: all 0.15s;
+}
+.vbtn:hover { background: #273549; color: #94a3b8; }
+.vbtn.active { background: #1e3a5f; color: #7dd3fc; border-color: #1e40af; }
+
+/* ── CANVAS ── */
+.canvas {
+  position: relative;
+  width: 1680px;
+  min-height: 1480px;
+  margin: 0 auto;
+  padding: 30px 40px 60px;
+}
+
+/* ── SECTION LANES ── */
+.lane {
+  position: absolute;
+  left: 0; right: 0;
+  border-top: 1px solid #2d4a6b;
+}
+.lane-label {
+  position: absolute;
+  left: 8px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #6b96b8;
+  font-weight: 700;
+  transform: translateY(-50%);
+  background: #080c14;
+  padding: 0 4px;
+}
+
+/* ── NODES ── */
+.node {
+  position: absolute;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+}
+.node:hover { filter: brightness(1.2); z-index: 10; }
+
+/* File nodes */
+.file-node {
+  width: 132px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid;
+  text-align: center;
+}
+.file-node .fname { font-size: 12px; font-weight: 700; line-height: 1.3; }
+.file-node .fmeta { font-size: 10px; margin-top: 3px; opacity: 0.7; }
+.file-node .fsize { font-size: 9.5px; margin-top: 2px; opacity: 0.5; }
+
+/* Script nodes */
+.script-node {
+  width: 188px;
+  border-radius: 8px;
+  border: 1px solid;
+  overflow: hidden;
+}
+.script-header {
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.script-body {
+  padding: 6px 10px 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+.script-status {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-top: 4px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Model/output nodes */
+.model-node {
+  width: 145px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid;
+  text-align: center;
+}
+.model-node .mname { font-size: 12px; font-weight: 700; }
+.model-node .mmeta { font-size: 10px; margin-top: 2px; opacity: 0.7; }
+
+/* ── COLOUR THEMES ── */
+.theme-raw    { background: #0d1f0d; border-color: #1a3d1a !important; color: #4ade80; }
+.theme-raw-h  { background: #1a3d1a; }
+.theme-p1     { background: #0d1629; border-color: #1d3a6b !important; color: #60a5fa; }
+.theme-p1-h   { background: #1d3a6b; }
+.theme-split  { background: #1a0d2e; border-color: #3b1c6b !important; color: #a78bfa; }
+.theme-split-h{ background: #3b1c6b; }
+.theme-p2     { background: #0f2030; border-color: #1d4a6b !important; color: #38bdf8; }
+.theme-p2-h   { background: #1d4a6b; }
+.theme-p3     { background: #1a1a0d; border-color: #3d3d1a !important; color: #facc15; }
+.theme-p3-h   { background: #3d3d1a; }
+.theme-p4     { background: #1f0d0d; border-color: #3d1a1a !important; color: #f87171; }
+.theme-p4-h   { background: #3d1a1a; }
+.theme-ext    { background: #1a0d1a; border-color: #3d1a3d !important; color: #e879f9; }
+.theme-ext-h  { background: #3d1a3d; }
+.theme-rep    { background: #0d1a1a; border-color: #1a3d3d !important; color: #2dd4bf; }
+.theme-rep-h  { background: #1a3d3d; }
+.theme-pkl    { background: #1a150d; border-color: #3d2d1a !important; color: #fb923c; }
+.theme-pkl-h  { background: #3d2d1a; }
+
+/* ── STATUS BADGES ── */
+.status-done    { background: #14532d; color: #86efac; }
+.status-partial { background: #78350f; color: #fcd34d; }
+.status-todo    { background: #3b1f1f; color: #f87171; }
+.status-locked  { background: #1e1b4b; color: #a5b4fc; }
+
+/* ── SVG ARROWS ── */
+svg.arrows {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* ── LEGEND ── */
+.legend {
+  position: absolute;
+  bottom: 16px;
+  left: 40px;
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #475569;
+}
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+/* ── TOOLTIP ── */
+.tooltip {
+  display: none;
+  position: fixed;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 10px;
+  color: #e2e8f0;
+  max-width: 220px;
+  line-height: 1.5;
+  z-index: 100;
+  pointer-events: none;
+}
+.tooltip.show { display: block; }
+.tooltip strong { color: #60a5fa; }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<div class="view-bar">
+  <span class="view-label">View:</span>
+  <button class="vbtn active" id="vbtn-full" onclick="setView('full')">⊞ Full</button>
+  <button class="vbtn" id="vbtn-pipeline" onclick="setView('pipeline')">⧗ Data Pipeline</button>
+  <button class="vbtn" id="vbtn-models" onclick="setView('models')">◎ Models &amp; Results</button>
+</div>
+
+<div class="canvas" id="canvas">
+
+<!-- ═══ LANE LABELS ═══ -->
+<div class="lane" style="top:70px"><span class="lane-label" style="top:0">① RAW DATA</span></div>
+<div class="lane" style="top:215px"><span class="lane-label" style="top:0">② CLEAN &amp; TOKENISE  —  Part 1 T1/T2</span></div>
+<div class="lane" style="top:430px"><span class="lane-label" style="top:0">③ SPLIT  —  Part 1 T4</span></div>
+<div class="lane" style="top:660px"><span class="lane-label" style="top:0">④ TRAIN MODELS  —  Part 2, 2b, 3 &amp; 3b</span></div>
+<div class="lane" style="top:880px"><span class="lane-label" style="top:0">⑤ EVALUATE  —  Part 4</span></div>
+<div class="lane" style="top:1050px"><span class="lane-label" style="top:0">⑥ REPORT  —  Part 5</span></div>
+<div class="lane" style="top:1210px"><span class="lane-label" style="top:0">⑦ EXTENSIONS  —  Task 5a &amp; 5b</span></div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 1 — RAW DATA
+══════════════════════════════════════════════ -->
+
+<!-- Raw CSV — Col0 x=60, Row1 y=82 -->
+<div class="node file-node theme-raw" style="left:60px; top:82px;" data-group="data"
+     onmouseenter="tip(event,'<strong>995,000_rows.csv</strong><br>Source dataset. 11 label classes. Has: content, type, scraped_at, domain, title, authors. 995k rows.')"
+     onmouseleave="hideTip()">
+  <div class="fname">995,000_rows.csv</div>
+  <div class="fmeta">Raw FakeNewsCorpus</div>
+  <div class="fsize">995,000 rows · all columns</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 2 — TASK 1
+══════════════════════════════════════════════ -->
+
+<!-- Task_1.py — Col0 x=60, Row2 y=230 -->
+<div class="node script-node theme-p1" style="left:60px; top:230px;" data-group="data"
+     onmouseenter="tip(event,'<strong>Task_1.py</strong><br>ftfy → unidecode → lowercase → URL/email/phone replace → punctuation strip → whitespace collapse → tokenise → stopwords (198) → SnowballStem. Chunked 20k rows, 8-core pool.<br><em>Stemmer + stopwords imported from preprocessing.py (shared with Task_4).</em>')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-p1-h">⚙ Task_1.py</div>
+  <div class="script-body">
+    ftfy + unidecode<br>
+    lowercase · URL mask<br>
+    tokenise · stopwords<br>
+    SnowballStemmer<br>
+    ← preprocessing.py<br>
+    20k chunks · 8 cores<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- patch_cleaned.py — Col1 x=280, Row2 y=230 -->
+<div class="node script-node" style="left:280px; top:230px; background:#0d1a1a; border:1px solid #1a3d3d; color:#2dd4bf;" data-group="data"
+     onmouseenter="tip(event,'<strong>patch_cleaned.py</strong><br>One-time fix. Aligns type + scraped_at columns from raw CSV onto cleaned_1m.csv and stemmed_1m.csv by row position. Row order preserved from chunked processing.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#1a3d3d;">🔧 patch_cleaned.py</div>
+  <div class="script-body">
+    Adds type + scraped_at<br>
+    to cleaned outputs<br>
+    by row alignment<br>
+    (one-time run)<br>
+    <br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- cleaned_1m.csv — Col2 x=500, Row2 y=230 -->
+<div class="node file-node theme-p1" style="left:500px; top:230px;" data-group="data"
+     onmouseenter="tip(event,'<strong>cleaned_1m.csv</strong><br>content · tokens · type · scraped_at<br>995,000 rows · 5.4 GB')"
+     onmouseleave="hideTip()">
+  <div class="fname">cleaned_1m.csv</div>
+  <div class="fmeta">content · tokens</div>
+  <div class="fmeta">type · scraped_at</div>
+  <div class="fsize">5.4 GB · 995k rows</div>
+</div>
+
+<!-- stemmed_1m.csv — Col2 x=500, Row2b y=325 -->
+<div class="node file-node theme-p1" style="left:500px; top:325px;" data-group="data"
+     onmouseenter="tip(event,'<strong>stemmed_1m.csv</strong><br>content · tokens_stemmed · type · scraped_at<br>995,000 rows · 4.5 GB')"
+     onmouseleave="hideTip()">
+  <div class="fname">stemmed_1m.csv</div>
+  <div class="fmeta">tokens_stemmed</div>
+  <div class="fmeta">type · scraped_at</div>
+  <div class="fsize">4.5 GB · 995k rows</div>
+</div>
+
+<!-- comparison PNGs — Col3 x=720, Row2 y=230 -->
+<div class="node file-node theme-p1" style="left:720px; top:230px;" data-group="data"
+     onmouseenter="tip(event,'<strong>Comparison charts</strong><br>comparison_sample.png · comparison_1m.png · exploration_csv_report.png<br>Vocab reduction, Zipf curves, class distribution.')"
+     onmouseleave="hideTip()">
+  <div class="fname">comparison_*.png</div>
+  <div class="fmeta">vocab reduction</div>
+  <div class="fmeta">Zipf · exploration</div>
+  <div class="fsize">→ report figures</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 3 — DATASPLIT
+══════════════════════════════════════════════ -->
+
+<!-- datasplit.py — Col0 x=60, Row3 y=448 -->
+<div class="node script-node theme-split" style="left:60px; top:448px;" data-group="data"
+     onmouseenter="tip(event,'<strong>datasplit.py</strong><br>Sort by scraped_at → 80/10/10 row split → undersample reliable (92k→39k median cap) → mirror val proportions → verify test untouched → write parquet (snappy).')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-split-h">⧗ datasplit.py</div>
+  <div class="script-body">
+    sort by scraped_at<br>
+    80 / 10 / 10 cut<br>
+    undersample reliable<br>
+    mirror val ratios<br>
+    test LOCKED<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- train.parquet — Col1 x=280, Row3 y=448 -->
+<div class="node file-node theme-split" style="left:280px; top:448px;" data-group="data"
+     onmouseenter="tip(event,'<strong>train.parquet</strong><br>742,808 rows after rebalancing. reliable capped at 39,032 (median). Snappy compressed. 2,308 MB.')"
+     onmouseleave="hideTip()">
+  <div class="fname">train.parquet</div>
+  <div class="fmeta">742,808 rows</div>
+  <div class="fmeta">rebalanced</div>
+  <div class="fsize">2,308 MB · snappy</div>
+</div>
+
+<!-- val.parquet — Col1 x=280, Row3b y=538 -->
+<div class="node file-node theme-split" style="left:280px; top:538px;" data-group="data"
+     onmouseenter="tip(event,'<strong>val.parquet</strong><br>99,500 rows. True distribution — 63% reliable. 306 MB.')"
+     onmouseleave="hideTip()">
+  <div class="fname">val.parquet</div>
+  <div class="fmeta">99,500 rows</div>
+  <div class="fmeta">true distribution</div>
+  <div class="fsize">306 MB · snappy</div>
+</div>
+
+<!-- test.parquet — Col1 x=280, Row3c y=628 -->
+<div class="node file-node" style="left:280px; top:628px; background:#0d0d1f; border:1px solid #3b1c6b; color:#818cf8;" data-group="data"
+     onmouseenter="tip(event,'<strong>test.parquet 🔒 LOCKED</strong><br>99,500 rows. Untouched. Reflects true future distribution — 63.3% reliable. Not opened until Part 4 Task 1. 306 MB.')"
+     onmouseleave="hideTip()">
+  <div class="fname">🔒 test.parquet</div>
+  <div class="fmeta">99,500 rows</div>
+  <div class="fmeta">63% reliable — real dist.</div>
+  <div class="fsize">306 MB · LOCKED</div>
+</div>
+
+<!-- run_experiments.py — Col2 x=500, Row3 y=448 -->
+<div class="node script-node" style="left:500px; top:448px; background:#111827; border:1px solid #374151; color:#9ca3af;" data-group="data"
+     onmouseenter="tip(event,'<strong>run_experiments.py</strong><br>Drives Task_2 presets. Skips already-logged runs. Progress bar with ETA. Calls experiment_tracker after each run. 6 presets completed.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#1f2937;">▶ run_experiments.py</div>
+  <div class="script-body">
+    6 preset configs<br>
+    skip-if-logged<br>
+    progress + ETA<br>
+    calls tracker<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- Experiments/ folder — Col4 x=900, Row3b y=538 -->
+<div class="node model-node" style="left:900px; top:538px; background:#111827; border:1px solid #374151; color:#9ca3af;" data-group="data"
+     onmouseenter="tip(event,'<strong>Experiments/</strong><br>One folder per run: metrics.json, confusion.png, roc.png, model pkl. experiment_log.md summary table. 6 runs logged.')"
+     onmouseleave="hideTip()">
+  <div class="mname">🗂 Experiments/</div>
+  <div class="mmeta">metrics.json per run</div>
+  <div class="mmeta">experiment_log.md</div>
+</div>
+
+<!-- experiment_tracker.py — Col7 x=1490, Row3 y=448 -->
+<div class="node script-node" style="left:1490px; top:448px; background:#111827; border:1px solid #374151; color:#9ca3af;" data-group="data"
+     onmouseenter="tip(event,'<strong>experiment_tracker.py</strong><br>Logs every run: timestamp, params, metrics, git hash. Writes Experiments/{tag}/metrics.json and appends to experiment_log.md.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#1f2937;">📊 experiment_tracker.py</div>
+  <div class="script-body">
+    auto-logs all runs<br>
+    metrics.json per run<br>
+    experiment_log.md<br>
+    git hash tracking<br>
+    <br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 4 — MODELS
+══════════════════════════════════════════════ -->
+
+<!-- Task_2.py — Col2 x=500, Row4 y=678 -->
+<div class="node script-node theme-p2" style="left:500px; top:678px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Task_2.py — Simple Model</strong><br>Binary labels (reliable=0, all others=1). CountVectorizer 10k vocab. LogisticRegression liblinear C=1.0. 6 solver presets benchmarked. run_experiments.py automates. val macro F1=0.917 · test macro F1=0.917')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-p2-h">② Task_2.py</div>
+  <div class="script-body">
+    binarise labels<br>
+    CountVectorizer 10k<br>
+    LogReg liblinear<br>
+    6 presets tested<br>
+    macro F1=0.917<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- Task_3.py — Col3 x=720, Row4 y=678 -->
+<div class="node script-node theme-p3" style="left:720px; top:678px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Task_3.py — Advanced Model</strong><br>TF-IDF 50k bigrams. LinearSVC C=1.0. CalibratedClassifierCV isotonic. val macro F1=0.923 · AUC=0.984 · test macro F1=0.923')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-p3-h">③ Task_3.py</div>
+  <div class="script-body">
+    TF-IDF 50k vocab<br>
+    bigrams (1,2)<br>
+    LinearSVC C=1.0<br>
+    sublinear_tf=True<br>
+    macro F1=0.923<br>
+    <span class="script-status status-done">✓ macro F1=0.923</span>
+  </div>
+</div>
+
+<!-- Task_2b.py — Col4 x=900, Row4 y=678 -->
+<div class="node script-node" style="left:900px; top:678px; background:#0a1f0f; border:1px solid #166534; color:#4ade80;" data-group="models"
+     onmouseenter="tip(event,'<strong>Task_2b.py — ComplementNB</strong><br>TF-IDF 50k bigrams. ComplementNB alpha=0.05 norm=False (CRITICAL — double-norm collapse fixed). Native predict_proba. val macro F1=0.900 · test macro F1=0.927 · AUC=0.982 · best LIAR Δ=−0.399. Train time: 0.3s.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#14532d; color:#bbf7d0;">② Task_2b.py</div>
+  <div class="script-body">
+    TF-IDF 50k · NB<br>
+    alpha=0.05<br>
+    norm=False ⚠<br>
+    test macro=0.927<br>
+    LIAR Δ=−0.399★<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- Task_3b.py — Col5 x=1100, Row4 y=678 -->
+<div class="node script-node" style="left:1100px; top:678px; background:#0c1e2a; border:1px solid #0e7490; color:#67e8f9;" data-group="models"
+     onmouseenter="tip(event,'<strong>Task_3b.py — MLP Neural Net</strong><br>TF-IDF 50k bigrams (same as SVM). MLPClassifier 512→256→128 relu Adam alpha=0.001. sample_weight=balanced. Early stopping patience=10. val macro F1=0.950 · test macro F1=0.949★ · AUC=0.993. 81.4 min. 618 MB pkl.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#164e63; color:#cffafe;">③ Task_3b.py</div>
+  <div class="script-body">
+    TF-IDF 50k · MLP<br>
+    512→256→128 Adam<br>
+    sample_weight<br>
+    test macro=0.949★<br>
+    AUC=0.993★<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- lr_simple.pkl — Col3 x=720, Row4b y=808 -->
+<div class="node model-node theme-pkl" style="left:720px; top:808px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Models/ (simple)</strong><br>bow_vectorizer.pkl — CountVectorizer 10k<br>lr_simple.pkl — LogReg liblinear C=1.0')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 lr_simple.pkl</div>
+  <div class="mmeta">bow_vectorizer.pkl</div>
+  <div class="mmeta">liblinear · C=1.0</div>
+</div>
+
+<!-- svm_advanced.pkl — Col2 x=500, Row4b (below Task_2 output area) — kept near Task_3 output -->
+<div class="node model-node theme-pkl" style="left:500px; top:808px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Models/ (advanced)</strong><br>tfidf_vectorizer.pkl — TF-IDF 50k bigrams<br>svm_advanced.pkl — LinearSVC C=1.0')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 svm_advanced.pkl</div>
+  <div class="mmeta">tfidf_vectorizer.pkl</div>
+  <div class="mmeta">LinearSVC · C=1.0</div>
+</div>
+
+<!-- nb_model.pkl — Col5 x=1100, Row4b y=808 -->
+<div class="node model-node theme-pkl" style="left:1100px; top:808px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Models/ (NB)</strong><br>nb_vectorizer.pkl — TF-IDF 50k bigrams<br>nb_model.pkl — ComplementNB alpha=0.05 norm=False')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 nb_model.pkl</div>
+  <div class="mmeta">nb_vectorizer.pkl</div>
+  <div class="mmeta">ComplementNB · α=0.05</div>
+</div>
+
+<!-- mlp_model.pkl — Col6 x=1310, Row4b y=808 -->
+<div class="node model-node theme-pkl" style="left:1310px; top:808px;" data-group="models"
+     onmouseenter="tip(event,'<strong>Models/ (MLP)</strong><br>mlp_vectorizer.pkl — TF-IDF 50k bigrams<br>mlp_model.pkl — MLP 512→256→128, 618 MB. Requires numpy ≥2.x (.venv)')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 mlp_model.pkl</div>
+  <div class="mmeta">mlp_vectorizer.pkl</div>
+  <div class="mmeta">MLP 512→256→128</div>
+</div>
+
+<!-- confusion_simple.png — near Task_2 output -->
+<div class="node file-node theme-p2" style="left:500px; top:930px;" data-group="eval"
+     onmouseenter="tip(event,'<strong>Simple model outputs</strong><br>confusion_simple.png · roc_simple.png<br>F1-fake=0.895, F1-rel=0.938, macro=0.917')"
+     onmouseleave="hideTip()">
+  <div class="fname">confusion_simple.png</div>
+  <div class="fmeta">roc_simple.png</div>
+  <div class="fsize">F1-fake=0.895 / macro=0.917</div>
+</div>
+
+<!-- confusion_advanced.png -->
+<div class="node file-node theme-p3" style="left:720px; top:930px;" data-group="eval"
+     onmouseenter="tip(event,'<strong>Advanced model outputs</strong><br>confusion_advanced.png · roc_advanced.png<br>F1-fake=0.904, F1-rel=0.942, macro=0.923, AUC=0.984')"
+     onmouseleave="hideTip()">
+  <div class="fname">confusion_advanced.png</div>
+  <div class="fmeta">roc_advanced.png</div>
+  <div class="fsize">F1-fake=0.904 / AUC=0.984</div>
+</div>
+
+<!-- confusion_nb.png -->
+<div class="node file-node" style="left:1100px; top:930px; background:#0a1f0f; border:1px solid #166534; color:#4ade80;" data-group="eval"
+     onmouseenter="tip(event,'<strong>NB model outputs</strong><br>confusion_nb.png · roc_nb.png<br>F1-fake=0.904, F1-rel=0.950, macro=0.927, AUC=0.982')"
+     onmouseleave="hideTip()">
+  <div class="fname">confusion_nb.png</div>
+  <div class="fmeta">roc_nb.png</div>
+  <div class="fsize">F1=0.927 / AUC=0.982</div>
+</div>
+
+<!-- confusion_mlp.png -->
+<div class="node file-node" style="left:1310px; top:930px; background:#0c1e2a; border:1px solid #0e7490; color:#67e8f9;" data-group="eval"
+     onmouseenter="tip(event,'<strong>MLP model outputs</strong><br>confusion_mlp.png · roc_mlp.png<br>F1-fake=0.934, F1-rel=0.963, macro=0.949★, AUC=0.993★')"
+     onmouseleave="hideTip()">
+  <div class="fname">confusion_mlp.png</div>
+  <div class="fmeta">roc_mlp.png</div>
+  <div class="fsize">F1=0.949★ / AUC=0.993★</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 5 — EVALUATION
+══════════════════════════════════════════════ -->
+
+<!-- LIAR dataset — Col0 x=60, Row5 y=898 -->
+<div class="node file-node theme-ext" style="left:60px; top:898px;" data-group="eval"
+     onmouseenter="tip(event,'<strong>LIAR dataset (external)</strong><br>liar_test.tsv — 6-class truthfulness scale. Mapped to binary: true/mostly-true=0, rest=1. Short political statements from C-SPAN. Different domain from FakeNewsCorpus. NEEDS DOWNLOAD.')"
+     onmouseleave="hideTip()">
+  <div class="fname">liar_test.tsv</div>
+  <div class="fmeta">6-class → binary</div>
+  <div class="fmeta">political statements</div>
+  <div class="fsize">⬇ needs download</div>
+</div>
+
+<!-- Task_4.py — Col0 x=60, Row5 y=1000 (below LIAR) -->
+<div class="node script-node theme-p4" style="left:60px; top:1010px;" data-group="eval"
+     onmouseenter="tip(event,'<strong>Task_4.py — Evaluation</strong><br>Loads 4 models (LR, SVM, NB, MLP) via FrozenVectorizer. First use of test.parquet (96,355 rows). LIAR cross-domain eval. FNC best: MLP macro=0.949. Domain gap: NB smallest Δ=−0.399, all others ~−0.49.<br><em>LIAR text stemmed via preprocessing.py (same pipeline as Task_1, incl. &lt;URL&gt; guard).</em>')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-p4-h">④ Task_4.py</div>
+  <div class="script-body">
+    load 4 models<br>
+    FrozenVectorizer guard<br>
+    best gap: NB Δ=−0.399<br>
+    MLP best FNC: 0.949<br>
+    NB best LIAR: 0.528<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- results outputs — Col1 x=280, Row5 y=1010 -->
+<div class="node file-node theme-p4" style="left:280px; top:1010px;" data-group="eval"
+     onmouseenter="tip(event,'<strong>Evaluation outputs</strong><br>results_table.png · 8 confusion matrices (4 models × FNC + LIAR) · domain_gap_delta.json<br>FakeNewsCorpus test F1 vs LIAR F1 for all 4 models.')"
+     onmouseleave="hideTip()">
+  <div class="fname">results_table.png</div>
+  <div class="fmeta">8 confusion matrices</div>
+  <div class="fmeta">domain_gap_delta.json</div>
+  <div class="fsize">→ report Table 3</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 6 — REPORT
+══════════════════════════════════════════════ -->
+
+<!-- report.tex — Col1 x=280, Row6 y=1068 -->
+<div class="node script-node theme-rep" style="left:280px; top:1068px;" data-group="report"
+     onmouseenter="tip(event,'<strong>report.tex</strong><br>arXiv format. Max 6 pages. Sections: Data Processing · Simple LR · Advanced Model · Evaluation · Conclusions. All figure paths and metric placeholders filled from script outputs.')"
+     onmouseleave="hideTip()">
+  <div class="script-header theme-rep-h">📄 report.tex</div>
+  <div class="script-body">
+    arXiv template<br>
+    max 6 pages<br>
+    Parts 1–5<br>
+    all sections filled<br>
+    <span class="script-status status-partial">⚠ COMPILE PENDING</span>
+  </div>
+</div>
+
+<!-- report.pdf — Col2 x=500, Row6 y=1068 -->
+<div class="node file-node theme-rep" style="left:500px; top:1068px;" data-group="report"
+     onmouseenter="tip(event,'<strong>report.pdf</strong><br>Final submission. Compiled from report.tex via pdflatex or Overleaf.')"
+     onmouseleave="hideTip()">
+  <div class="fname">report.pdf</div>
+  <div class="fmeta">final submission</div>
+  <div class="fmeta">pdflatex / Overleaf</div>
+  <div class="fsize">max 6 pages</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     ROW 7 — EXTENSIONS
+══════════════════════════════════════════════ -->
+
+<!-- Task_5b.py — Col1 x=280, Row7 y=1228 -->
+<div class="node script-node" style="left:280px; top:1228px; background:#0a1f0f; border:1px solid #166534; color:#4ade80;" data-group="ext"
+     onmouseenter="tip(event,'<strong>Task_5b_hierarchical.py — Two-Stage Classifier</strong><br>Stage 1: LR binary reliable vs fake — macro F1=0.937, AUC=0.990. Stage 2: LR 4-class fake subtypes (A_credibility/B_style/C_ideology/D_fringe) — macro F1=0.663. D_fringe hardest at F1=0.33. 11.5 min.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#14532d; color:#bbf7d0;">⑤ Task_5b.py</div>
+  <div class="script-body">
+    Stage1: LR binary<br>
+    F1=0.937 · AUC=0.990<br>
+    Stage2: 4-subtype<br>
+    macro F1=0.663<br>
+    D_fringe=0.33 hardest<br>
+    <span class="script-status status-done">✓ DONE</span>
+  </div>
+</div>
+
+<!-- h_stage1_clf.pkl output — Col1 x=280, Row7 output y=1380 -->
+<div class="node model-node theme-pkl" style="left:280px; top:1380px;" data-group="ext"
+     onmouseenter="tip(event,'<strong>h_stage1_clf.pkl</strong><br>Stage 1 hierarchical LR binary classifier. macro F1=0.937 · AUC=0.990.')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 h_stage1_clf.pkl</div>
+  <div class="mmeta">Stage1 LR binary</div>
+  <div class="mmeta">F1=0.937 · AUC=0.990</div>
+</div>
+
+<!-- Task_5a.py — Col2 x=500, Row7 y=1228 -->
+<div class="node script-node" style="left:500px; top:1228px; background:#111827; border:1px solid #374151; color:#9ca3af;" data-group="ext"
+     onmouseenter="tip(event,'<strong>Task_5a_chargrams.py — Char N-gram Experiment</strong><br>Compares: (A) word TF-IDF, (B) char (3,5) only, (C) word+char combined. char_wb analyzer. max_features=100k. Tests if char grams close domain gap. ~20-40 min.')"
+     onmouseleave="hideTip()">
+  <div class="script-header" style="background:#1f2937;">⑤ Task_5a.py</div>
+  <div class="script-body">
+    char_wb (3,5)<br>
+    max_features=100k<br>
+    word vs char vs both<br>
+    closes domain gap?<br>
+    ~20–40 min<br>
+    <span class="script-status status-done">✓ macro F1=0.848 (word baseline)</span>
+  </div>
+</div>
+
+<!-- char_svm.pkl output — Col2 x=500, Row7 output y=1380 -->
+<div class="node model-node theme-pkl" style="left:500px; top:1380px;" data-group="ext"
+     onmouseenter="tip(event,'<strong>char_svm.pkl</strong><br>Char n-gram SVM. char_wb analyzer (3,5). max_features=100k. word baseline macro F1=0.848.')"
+     onmouseleave="hideTip()">
+  <div class="mname">📦 char_svm.pkl</div>
+  <div class="mmeta">char_vectorizer.pkl</div>
+  <div class="mmeta">word baseline F1=0.848</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SVG ARROWS
+══════════════════════════════════════════════ -->
+<svg class="arrows" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr-blue"   markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#3b82f6" opacity="0.7"/></marker>
+    <marker id="arr-green"  markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#22c55e" opacity="0.7"/></marker>
+    <marker id="arr-purple" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#a855f7" opacity="0.7"/></marker>
+    <marker id="arr-yellow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#eab308" opacity="0.7"/></marker>
+    <marker id="arr-red"    markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#ef4444" opacity="0.7"/></marker>
+    <marker id="arr-teal"   markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#14b8a6" opacity="0.7"/></marker>
+    <marker id="arr-gray"   markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#6b7280" opacity="0.7"/></marker>
+    <marker id="arr-orange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#f97316" opacity="0.7"/></marker>
+  </defs>
+
+  <!-- ── DATA GROUP ARROWS ── -->
+
+  <!-- raw csv → Task_1 (down col0) -->
+  <path d="M126,142 L126,230" stroke="#22c55e" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-green)" data-group="data"/>
+
+  <!-- Task_1 → patch_cleaned (right along row2) -->
+  <path d="M248,268 L280,268" stroke="#3b82f6" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-blue)" data-group="data"/>
+
+  <!-- patch_cleaned → cleaned_1m -->
+  <path d="M468,263 L500,263" stroke="#3b82f6" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-blue)" data-group="data"/>
+
+  <!-- patch_cleaned → stemmed_1m -->
+  <path d="M374,310 C374,345 500,345 500,345" stroke="#3b82f6" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-blue)" data-group="data"/>
+
+  <!-- Task_1 → comparison PNGs (dashed) -->
+  <path d="M248,258 C300,258 680,248 720,255" stroke="#3b82f6" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.35" marker-end="url(#arr-blue)" data-group="data"/>
+
+  <!-- stemmed_1m → datasplit (FIXED: was cleaned_1m) -->
+  <path d="M500,360 C420,360 160,400 160,448" stroke="#a855f7" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-purple)" data-group="data"/>
+
+  <!-- datasplit → train -->
+  <path d="M248,475 L280,475" stroke="#a855f7" stroke-width="1.5" fill="none" opacity="0.6" marker-end="url(#arr-purple)" data-group="data"/>
+
+  <!-- datasplit → val -->
+  <path d="M248,490 C264,490 264,558 280,558" stroke="#a855f7" stroke-width="1.5" fill="none" opacity="0.6" marker-end="url(#arr-purple)" data-group="data"/>
+
+  <!-- datasplit → test -->
+  <path d="M248,497 C264,497 264,648 280,648" stroke="#818cf8" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-purple)" data-group="data"/>
+
+  <!-- run_experiments → Task_2 (dashed, col2 down) -->
+  <path d="M594,508 L594,678" stroke="#6b7280" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.4" marker-end="url(#arr-gray)" data-group="data"/>
+
+  <!-- experiment_tracker ← run_experiments (long dashed right) -->
+  <path d="M688,478 C900,478 1300,478 1490,478" stroke="#6b7280" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-gray)" data-group="data"/>
+
+  <!-- ── MODELS GROUP ARROWS ── -->
+
+  <!-- train → Task_2 -->
+  <path d="M412,468 C450,468 470,580 530,678" stroke="#38bdf8" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-blue)" data-group="models"/>
+
+  <!-- val → Task_2 -->
+  <path d="M412,558 C450,558 470,620 530,678" stroke="#38bdf8" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-blue)" data-group="models"/>
+
+  <!-- train → Task_3 -->
+  <path d="M412,472 C450,472 700,580 760,678" stroke="#eab308" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-yellow)" data-group="models"/>
+
+  <!-- val → Task_3 -->
+  <path d="M412,562 C450,562 700,610 760,678" stroke="#eab308" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-yellow)" data-group="models"/>
+
+  <!-- train → Task_2b -->
+  <path d="M412,476 C500,476 800,580 940,678" stroke="#22c55e" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-green)" data-group="models"/>
+
+  <!-- val → Task_2b -->
+  <path d="M412,566 C500,566 800,620 940,678" stroke="#22c55e" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-green)" data-group="models"/>
+
+  <!-- train → Task_3b -->
+  <path d="M412,480 C500,480 1000,580 1140,678" stroke="#67e8f9" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-blue)" data-group="models"/>
+
+  <!-- val → Task_3b -->
+  <path d="M412,570 C500,570 1000,620 1140,678" stroke="#67e8f9" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-blue)" data-group="models"/>
+
+  <!-- Task_2 → svm_advanced.pkl (up, below Task_2 → its PKL) -->
+  <path d="M594,760 L594,808" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="models"/>
+
+  <!-- Task_3 → lr_simple.pkl -->
+  <path d="M814,760 L814,808" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="models"/>
+
+  <!-- Task_2b → nb_model.pkl -->
+  <path d="M994,760 L1173,808" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="models"/>
+
+  <!-- Task_3b → mlp_model.pkl -->
+  <path d="M1194,760 L1383,808" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="models"/>
+
+  <!-- Task_2 → confusion_simple -->
+  <path d="M594,760 L594,930" stroke="#38bdf8" stroke-width="1" fill="none" opacity="0.4" marker-end="url(#arr-blue)" data-group="eval"/>
+
+  <!-- Task_3 → confusion_advanced -->
+  <path d="M814,760 L814,930" stroke="#eab308" stroke-width="1" fill="none" opacity="0.4" marker-end="url(#arr-yellow)" data-group="eval"/>
+
+  <!-- Task_2b → confusion_nb -->
+  <path d="M994,760 L1164,930" stroke="#22c55e" stroke-width="1" fill="none" opacity="0.4" marker-end="url(#arr-green)" data-group="eval"/>
+
+  <!-- Task_3b → confusion_mlp -->
+  <path d="M1194,760 L1376,930" stroke="#67e8f9" stroke-width="1" fill="none" opacity="0.4" marker-end="url(#arr-blue)" data-group="eval"/>
+
+  <!-- ── EVAL GROUP ARROWS ── -->
+
+  <!-- LIAR → Task_4 -->
+  <path d="M126,968 L126,1010" stroke="#e879f9" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-purple)" data-group="eval"/>
+
+  <!-- test.parquet → Task_4 -->
+  <path d="M346,700 C200,700 160,950 160,1010" stroke="#818cf8" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-purple)" data-group="eval"/>
+
+  <!-- nb_model.pkl → Task_4 (dashed orange, long curve) -->
+  <path d="M1173,853 C1100,900 900,1000 248,1038" stroke="#f97316" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-orange)" data-group="eval"/>
+
+  <!-- mlp_model.pkl → Task_4 (dashed orange, long curve) -->
+  <path d="M1383,853 C1300,930 1000,1060 248,1055" stroke="#f97316" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-orange)" data-group="eval"/>
+
+  <!-- svm_advanced.pkl → Task_4 (dashed orange) -->
+  <path d="M594,853 C500,920 300,980 248,1038" stroke="#f97316" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-orange)" data-group="eval"/>
+
+  <!-- lr_simple.pkl → Task_4 (dashed orange) -->
+  <path d="M814,853 C700,920 400,980 248,1045" stroke="#f97316" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-orange)" data-group="eval"/>
+
+  <!-- Task_4 → results -->
+  <path d="M248,1048 L280,1048" stroke="#ef4444" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-red)" data-group="eval"/>
+
+  <!-- ── REPORT GROUP ARROWS ── -->
+
+  <!-- comparison PNGs → report -->
+  <path d="M786,280 C860,280 860,1020 468,1090" stroke="#14b8a6" stroke-width="1" stroke-dasharray="3,3" fill="none" opacity="0.25" marker-end="url(#arr-teal)" data-group="report"/>
+
+  <!-- confusion_simple → report -->
+  <path d="M566,990 C566,1040 468,1060 468,1090" stroke="#14b8a6" stroke-width="1" stroke-dasharray="3,3" fill="none" opacity="0.25" marker-end="url(#arr-teal)" data-group="report"/>
+
+  <!-- results → report -->
+  <path d="M346,1060 C346,1080 380,1080 380,1068" stroke="#14b8a6" stroke-width="1.5" fill="none" opacity="0.4" marker-end="url(#arr-teal)" data-group="report"/>
+
+  <!-- report → PDF -->
+  <path d="M468,1088 L500,1088" stroke="#14b8a6" stroke-width="1.5" fill="none" opacity="0.6" marker-end="url(#arr-teal)" data-group="report"/>
+
+  <!-- ── EXTENSIONS GROUP ARROWS ── -->
+
+  <!-- train → Task_5b -->
+  <path d="M346,476 C346,700 340,1180 374,1228" stroke="#4ade80" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-green)" data-group="ext"/>
+
+  <!-- val → Task_5b -->
+  <path d="M346,566 C320,700 320,1180 374,1260" stroke="#4ade80" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-green)" data-group="ext"/>
+
+  <!-- train → Task_5a -->
+  <path d="M346,480 C346,700 560,1180 594,1228" stroke="#9ca3af" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-gray)" data-group="ext"/>
+
+  <!-- val → Task_5a -->
+  <path d="M346,570 C320,700 540,1180 594,1260" stroke="#9ca3af" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity="0.3" marker-end="url(#arr-gray)" data-group="ext"/>
+
+  <!-- Task_5b → h_stage1_clf.pkl -->
+  <path d="M374,1300 L374,1380" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="ext"/>
+
+  <!-- Task_5a → char_svm.pkl -->
+  <path d="M594,1300 L594,1380" stroke="#f97316" stroke-width="1.5" fill="none" opacity="0.5" marker-end="url(#arr-orange)" data-group="ext"/>
+
+</svg>
+
+<!-- ══════════════════════════════════════════════
+     LEGEND
+══════════════════════════════════════════════ -->
+<div class="legend">
+  <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> Raw data</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> P1 Clean/tokenise</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#a855f7"></span> P1 Split</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span> P2 Simple model ✓</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#eab308"></span> P3 Advanced model ✓</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span> P4 Evaluation ✓</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#e879f9"></span> External (LIAR)</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#14b8a6"></span> Report outputs</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#f97316"></span> Saved models (.pkl)</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#6b7280; opacity:0.5"></span> Utility / tracker</div>
+</div>
+
+</div><!-- canvas -->
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+function tip(e, html) {
+  var t = document.getElementById('tooltip');
+  t.innerHTML = html;
+  t.classList.add('show');
+  t.style.left = (e.clientX + 14) + 'px';
+  t.style.top  = (e.clientY - 10) + 'px';
+}
+function hideTip() {
+  document.getElementById('tooltip').classList.remove('show');
+}
+document.addEventListener('mousemove', function(e) {
+  var t = document.getElementById('tooltip');
+  if (t.classList.contains('show')) {
+    t.style.left = (e.clientX + 14) + 'px';
+    t.style.top  = (e.clientY - 10) + 'px';
+  }
+});
+
+function setView(v) {
+  var show = {
+    full:     ['data','models','eval','report','ext'],
+    pipeline: ['data'],
+    models:   ['models','eval','report','ext']
+  }[v];
+  ['data','models','eval','report','ext'].forEach(function(g) {
+    var vis = show.indexOf(g) > -1;
+    document.querySelectorAll('[data-group="'+g+'"]').forEach(function(el) {
+      el.style.display = vis ? '' : 'none';
+    });
+  });
+  document.querySelectorAll('.vbtn').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('vbtn-'+v).classList.add('active');
+}
+</script>
+</body>
+</html>

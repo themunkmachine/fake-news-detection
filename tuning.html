@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚙ Hyperparameter Tuning Reference — FNC Pipeline</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --card:     #1e293b;
+      --border:   #334155;
+      --text:     #e2e8f0;
+      --muted:    #94a3b8;
+      --mono:     'SF Mono', 'Fira Code', ui-monospace, monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Page header ── */
+    .page-header {
+      padding: 56px 32px 40px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #0d1220 0%, var(--bg) 100%);
+    }
+
+    .page-title {
+      font-family: var(--mono);
+      font-size: 36px;
+      font-weight: 800;
+      color: #f1f5f9;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .page-subtitle {
+      font-size: 16px;
+      color: var(--muted);
+      max-width: 680px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* ── Main layout ── */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    /* ── Section card ── */
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    /* Colored left border accent */
+    .section-card { border-left-width: 4px; border-left-style: solid; }
+    .card-blue    { border-left-color: #1e40af; }
+    .card-purple  { border-left-color: #6d28d9; }
+    .card-green   { border-left-color: #065f46; }
+    .card-amber   { border-left-color: #92400e; }
+    .card-cyan    { border-left-color: #155e75; }
+    .card-grey    { border-left-color: #374151; }
+
+    /* ── Card header strip ── */
+    .card-header {
+      padding: 20px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .card-header-blue   { background: linear-gradient(90deg, #1e3a8a 0%, #1e40af 100%); }
+    .card-header-purple { background: linear-gradient(90deg, #4c1d95 0%, #6d28d9 100%); }
+    .card-header-green  { background: linear-gradient(90deg, #022c22 0%, #065f46 100%); }
+    .card-header-amber  { background: linear-gradient(90deg, #451a03 0%, #92400e 100%); }
+    .card-header-cyan   { background: linear-gradient(90deg, #0c2d36 0%, #155e75 100%); }
+    .card-header-grey   { background: linear-gradient(90deg, #111827 0%, #374151 100%); }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .section-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.15);
+      color: #f8fafc;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* ── Card body ── */
+    .card-body {
+      padding: 28px 28px 0;
+    }
+
+    /* ── Code block ── */
+    .code-block {
+      background: #0d1117;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+      overflow-x: auto;
+    }
+
+    .code-block pre {
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1.9;
+      color: #cdd9e5;
+      white-space: pre;
+    }
+
+    /* Syntax colouring */
+    .kw  { color: #ff79c6; }  /* keyword / class name */
+    .fn  { color: #50fa7b; }  /* function call */
+    .pa  { color: #8be9fd; }  /* parameter name */
+    .va  { color: #f1fa8c; }  /* value / literal */
+    .cm  { color: #6272a4; }  /* comment */
+    .st  { color: #f1fa8c; }  /* string */
+
+    /* ── Subsection label ── */
+    .sub-label {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Param table ── */
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 28px;
+    }
+
+    .param-table thead tr {
+      border-bottom: 2px solid var(--border);
+    }
+
+    .param-table th {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .param-table tbody tr {
+      border-bottom: 1px solid #263245;
+      transition: background 0.1s;
+    }
+
+    .param-table tbody tr:hover { background: #243044; }
+    .param-table tbody tr:last-child { border-bottom: none; }
+
+    .param-table td {
+      padding: 14px 12px;
+      vertical-align: top;
+    }
+
+    .param-name {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+
+    .param-value {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: #fbbf24;
+      white-space: nowrap;
+    }
+
+    .param-desc {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #cbd5e1;
+    }
+
+    /* ── Warning box ── */
+    .warning-box {
+      background: #2d0a0a;
+      border: 2px solid #ef4444;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+
+    .warning-title {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 800;
+      color: #fca5a5;
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .warning-text {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #fecaca;
+    }
+
+    .warning-text code {
+      font-family: var(--mono);
+      font-size: 14px;
+      background: #3f0d0d;
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: #f87171;
+    }
+
+    /* ── Also-includes label ── */
+    .also-label {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      margin-top: -12px;
+    }
+
+    /* ── Simple config note ── */
+    .simple-note {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+
+    .simple-note-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #6b7280;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .simple-note pre {
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.8;
+      color: #9ca3af;
+      white-space: pre;
+    }
+
+    /* ── Result strip ── */
+    .result-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 20px 28px;
+      background: #111827;
+      border-top: 1px solid var(--border);
+      margin-top: 4px;
+    }
+
+    .result-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-right: 4px;
+    }
+
+    .result-pill {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 13px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .pill-blue   { background: #1e3a8a; color: #bfdbfe; }
+    .pill-purple { background: #4c1d95; color: #ddd6fe; }
+    .pill-green  { background: #022c22; color: #6ee7b7; border: 1px solid #065f46; }
+    .pill-amber  { background: #451a03; color: #fde68a; }
+    .pill-cyan   { background: #0c2d36; color: #a5f3fc; border: 1px solid #155e75; }
+    .pill-red    { background: #3f0d0d; color: #fca5a5; border: 1px solid #7f1d1d; }
+    .pill-grey   { background: #1f2937; color: #9ca3af; }
+    .pill-gold   { background: #1c1200; color: #fcd34d; border: 1px solid #92400e; }
+
+    /* ── Status note ── */
+    .status-note {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: #6b7280;
+      background: #111827;
+      border: 1px dashed #374151;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+
+    .status-note code {
+      color: #9ca3af;
+      font-size: 13px;
+    }
+
+    /* ── Divider ── */
+    .inner-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0 24px;
+    }
+
+    /* ── Pending banner ── */
+    .pending-banner {
+      background: #111827;
+      border: 1px dashed #374151;
+      border-radius: 8px;
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      font-family: var(--mono);
+      font-size: 14px;
+      color: #6b7280;
+    }
+
+    .pending-banner strong {
+      color: #9ca3af;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      padding: 28px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #475569;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<!-- ═══════════════════════════════ HEADER ═══════════════════════════ -->
+<header class="page-header">
+  <div class="page-title">⚙ Hyperparameter Tuning Reference</div>
+  <div class="page-subtitle">
+    Configuration decisions, rationale, and actual results for every model in the pipeline
+    &mdash; FakeNewsCorpus &middot; 2026-03-23
+  </div>
+</header>
+
+<!-- ═══════════════════════════════ MAIN ════════════════════════════ -->
+<main class="main">
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 1 — TF-IDF Vectorizer
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-blue">
+    <div class="card-header card-header-blue">
+      <span class="section-title">1 &mdash; TF-IDF Vectorizer</span>
+      <span class="section-badge">Shared Feature Backbone</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="sub-label">Advanced Config &mdash; Task_3 / Task_2b / Task_3b / Task_5b</div>
+      <div class="code-block">
+        <pre><span class="kw">TfidfVectorizer</span>(
+    <span class="pa">analyzer</span>     = <span class="st">"word"</span>,
+    <span class="pa">ngram_range</span>  = <span class="va">(1, 2)</span>,      <span class="cm"># unigrams + bigrams</span>
+    <span class="pa">max_features</span> = <span class="va">50_000</span>,      <span class="cm"># 50k most frequent n-grams</span>
+    <span class="pa">sublinear_tf</span> = <span class="va">True</span>,        <span class="cm"># log(1 + tf) — dampens frequency spikes</span>
+    <span class="pa">min_df</span>       = <span class="va">5</span>,           <span class="cm"># prune hapax legomena + scraping noise</span>
+    <span class="pa">max_df</span>       = <span class="va">0.95</span>,        <span class="cm"># drop near-universal filler</span>
+    <span class="pa">norm</span>         = <span class="st">"l2"</span>,        <span class="cm"># unit-normalise each document vector</span>
+)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">ngram_range</span></td>
+            <td><span class="param-value">(1,&nbsp;2)</span></td>
+            <td><span class="param-desc">Phrases like "breaking news", "fake report" are single features &mdash; far stronger signal than individual words</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">max_features</span></td>
+            <td><span class="param-value">50,000</span></td>
+            <td><span class="param-desc">5&times; larger than BoW baseline; captures rare but informative terms; well within 24&nbsp;GB RAM</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">sublinear_tf</span></td>
+            <td><span class="param-value">True</span></td>
+            <td><span class="param-desc">A word appearing 1,000&times; gets score ~7, not 1,000 &mdash; prevents a single high-frequency term from dominating</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">min_df</span></td>
+            <td><span class="param-value">5</span></td>
+            <td><span class="param-desc">Removes typos, one-off proper nouns, scraping artefacts &mdash; noise filter for bigrams especially</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">max_df</span></td>
+            <td><span class="param-value">0.95</span></td>
+            <td><span class="param-desc">Drops near-universal words missed by NLTK stopwords ("said", "would", "also")</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">norm</span></td>
+            <td><span class="param-value">"l2"</span></td>
+            <td><span class="param-desc">Unit-normalises each document vector &mdash; makes LinearSVC and LR numerically stable across article lengths</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="inner-divider"></div>
+      <div class="simple-note">
+        <div class="simple-note-title">Simple Config &mdash; Task_2 BoW Baseline (CountVectorizer for comparison)</div>
+        <pre><span class="kw">CountVectorizer</span>(
+    <span class="pa">analyzer</span>     = <span class="st">"word"</span>,
+    <span class="pa">ngram_range</span>  = <span class="va">(1, 1)</span>,   <span class="cm"># unigrams only</span>
+    <span class="pa">max_features</span> = <span class="va">10_000</span>,   <span class="cm"># 10k most frequent terms</span>
+    <span class="pa">min_df</span>       = <span class="va">2</span>,         <span class="cm"># minimal noise pruning</span>
+)</pre>
+      </div>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-blue">Task_3 SVM &mdash; macro F1 = 0.9230</span>
+      <span class="result-pill pill-green">Task_2b NB &mdash; macro F1 = 0.9269</span>
+      <span class="result-pill pill-cyan">Task_3b MLP &mdash; macro F1 = 0.9485</span>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 2 — Logistic Regression
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-purple">
+    <div class="card-header card-header-purple">
+      <span class="section-title">2 &mdash; Logistic Regression</span>
+      <span class="section-badge">Task_2 + Task_5b Stage 1</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="sub-label">Configuration</div>
+      <div class="code-block">
+        <pre><span class="kw">LogisticRegression</span>(
+    <span class="pa">solver</span>       = <span class="st">"liblinear"</span>,  <span class="cm"># fast coordinate descent for sparse text</span>
+    <span class="pa">C</span>            = <span class="va">1.0</span>,           <span class="cm"># inverse regularisation strength</span>
+    <span class="pa">class_weight</span> = <span class="st">"balanced"</span>,   <span class="cm"># upweight rare reliable class (6.25%)</span>
+    <span class="pa">max_iter</span>     = <span class="va">1_000</span>,
+    <span class="pa">random_state</span> = <span class="va">42</span>,
+)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">solver</span></td>
+            <td><span class="param-value">"liblinear"</span></td>
+            <td><span class="param-desc">Optimised for sparse high-dimensional text; no need for full gradient descent on L1/L2 norm &mdash; coordinate descent is much faster here</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">C</span></td>
+            <td><span class="param-value">1.0</span></td>
+            <td><span class="param-desc">Default regularisation; stronger penalty (lower C) would smooth weights but reduce discriminative power across 50k features</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">class_weight</span></td>
+            <td><span class="param-value">"balanced"</span></td>
+            <td><span class="param-desc">Reliable is only ~6% of training data &mdash; without this, model predicts fake for everything (majority baseline macro F1 = 0.26)</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">max_iter</span></td>
+            <td><span class="param-value">1,000</span></td>
+            <td><span class="param-desc">liblinear converges in &lt;100 iterations on this data; 1000 is safe headroom with no cost</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-purple">Task_2 val &mdash; macro F1 = 0.9168</span>
+      <span class="result-pill pill-purple">Task_5b Stage1 val &mdash; macro F1 = 0.9369</span>
+      <span class="result-pill pill-red">LIAR &Delta; = &minus;0.4977</span>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 3 — ComplementNB
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-green">
+    <div class="card-header card-header-green">
+      <span class="section-title">3 &mdash; ComplementNB</span>
+      <span class="section-badge">Task_2b &mdash; CRITICAL: norm=False</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="warning-box">
+        <div class="warning-title">&#9888; Double-Normalisation Collapse Warning</div>
+        <div class="warning-text">
+          <code>norm=True</code> (default) causes double-normalisation collapse &mdash; all weights &rarr; 0.0000.
+          <strong style="color:#fecaca; display:block; margin-top:8px;">
+            ALWAYS set <code>norm=False</code> when <code>TfidfVectorizer(norm='l2')</code> is used upstream.
+          </strong>
+        </div>
+      </div>
+
+      <div class="sub-label">Configuration</div>
+      <div class="code-block">
+        <pre><span class="cm"># TfidfVectorizer already applies L2 norm — do NOT norm again</span>
+<span class="kw">ComplementNB</span>(
+    <span class="pa">alpha</span> = <span class="va">0.05</span>,   <span class="cm"># Laplace smoothing — weaker than default 1.0</span>
+    <span class="pa">norm</span>  = <span class="va">False</span>,  <span class="cm"># CRITICAL: TF-IDF already L2-normalised</span>
+)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">alpha</span></td>
+            <td><span class="param-value">0.05</span></td>
+            <td><span class="param-desc">Weaker Laplace smoothing preserves rare but informative stems ("misstat", "ecumen", "nyt_com"); default alpha=1.0 dilutes rare reliable signals into the background</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">norm</span></td>
+            <td><span class="param-value">False</span></td>
+            <td><span class="param-desc"><strong style="color:#fca5a5;">CRITICAL.</strong> TfidfVectorizer(norm='l2') already unit-normalises. ComplementNB(norm=True) applies a second normalisation, collapsing all feature weights to ~0.0000 &mdash; model becomes useless. First run gave macro F1 = 0.61; fixing this gave +0.29 improvement.</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">calibration</span></td>
+            <td><span class="param-value">none</span></td>
+            <td><span class="param-desc">No calibration wrapper needed &mdash; ComplementNB has native predict_proba unlike LinearSVC</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-red">norm=True: macro F1 = 0.61 (near random)</span>
+      <span class="result-pill pill-green">norm=False: macro F1 = 0.9269</span>
+      <span class="result-pill pill-green">AUC = 0.9818</span>
+      <span class="result-pill pill-grey">train time: 0.3s</span>
+      <span class="result-pill pill-red">best LIAR transfer &Delta; = &minus;0.399</span>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 4 — LinearSVC + Calibration
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-amber">
+    <div class="card-header card-header-amber">
+      <span class="section-title">4 &mdash; LinearSVC + Calibration</span>
+      <span class="section-badge">Task_3 &mdash; Advanced Model</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="sub-label">Configuration</div>
+      <div class="code-block">
+        <pre><span class="kw">LinearSVC</span>(
+    <span class="pa">C</span>            = <span class="va">1.0</span>,
+    <span class="pa">class_weight</span> = <span class="st">"balanced"</span>,
+    <span class="pa">max_iter</span>     = <span class="va">2_000</span>,
+    <span class="pa">random_state</span> = <span class="va">42</span>,
+)
+<span class="cm"># Wrapped for probability output:</span>
+<span class="kw">CalibratedClassifierCV</span>(
+    <span class="pa">estimator</span> = svm,
+    <span class="pa">cv</span>        = <span class="va">3</span>,
+    <span class="pa">method</span>    = <span class="st">"isotonic"</span>,   <span class="cm"># non-parametric; better than Platt for large N</span>
+)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">C</span></td>
+            <td><span class="param-value">1.0</span></td>
+            <td><span class="param-desc">Max-margin SVM; higher C overfits on boilerplate tokens; default provides good generalisation across article lengths</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">class_weight</span></td>
+            <td><span class="param-value">"balanced"</span></td>
+            <td><span class="param-desc">Same reasoning as LR &mdash; reliable class is underrepresented in training; without balancing the model is biased toward the majority fake class</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">max_iter</span></td>
+            <td><span class="param-value">2,000</span></td>
+            <td><span class="param-desc">LinearSVC uses coordinate descent; converges in ~400 iterations on this data; 2000 is safe headroom</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">CalibratedClassifierCV</span></td>
+            <td><span class="param-value">required</span></td>
+            <td><span class="param-desc">LinearSVC has no predict_proba method &mdash; isotonic calibration wraps it to enable AUC calculation and probability output</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">method</span></td>
+            <td><span class="param-value">"isotonic"</span></td>
+            <td><span class="param-desc">Isotonic regression makes no distributional assumptions; sigmoid (Platt scaling) assumes a logistic-shaped calibration curve which may not hold here; isotonic preferable for large N datasets</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-amber">val: macro F1 = 0.9230</span>
+      <span class="result-pill pill-amber">test: macro F1 = 0.9230</span>
+      <span class="result-pill pill-amber">AUC = 0.9844</span>
+      <span class="result-pill pill-grey">lowest classical FN = 559</span>
+      <span class="result-pill pill-red">LIAR &Delta; = &minus;0.4947</span>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 5 — MLP Neural Network
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-cyan">
+    <div class="card-header card-header-cyan">
+      <span class="section-title">5 &mdash; MLP Neural Network</span>
+      <span class="section-badge">Task_3b &mdash; Best FNC Result</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="sub-label">Configuration</div>
+      <div class="code-block">
+        <pre><span class="kw">MLPClassifier</span>(
+    <span class="pa">hidden_layer_sizes</span> = <span class="va">(512, 256, 128)</span>,  <span class="cm"># 3-layer deep network</span>
+    <span class="pa">activation</span>         = <span class="st">"relu"</span>,
+    <span class="pa">solver</span>             = <span class="st">"adam"</span>,
+    <span class="pa">alpha</span>              = <span class="va">0.001</span>,            <span class="cm"># L2 regularisation</span>
+    <span class="pa">batch_size</span>         = <span class="va">512</span>,
+    <span class="pa">learning_rate</span>      = <span class="st">"adaptive"</span>,
+    <span class="pa">max_iter</span>           = <span class="va">200</span>,
+    <span class="pa">early_stopping</span>     = <span class="va">True</span>,
+    <span class="pa">n_iter_no_change</span>   = <span class="va">10</span>,               <span class="cm"># patience</span>
+    <span class="pa">random_state</span>       = <span class="va">42</span>,
+)
+<span class="cm"># Class imbalance handled via:</span>
+<span class="pa">sample_weight</span> = <span class="fn">compute_sample_weight</span>(<span class="st">"balanced"</span>, y_train)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">hidden_layer_sizes</span></td>
+            <td><span class="param-value">(512,256,128)</span></td>
+            <td><span class="param-desc">3 layers capture non-linear TF-IDF feature interactions; wider&rarr;narrower funnel reduces dimensionality progressively; same input features as SVM for controlled comparison</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">solver</span></td>
+            <td><span class="param-value">"adam"</span></td>
+            <td><span class="param-desc">Adaptive learning rate; better than SGD on sparse high-dimensional input; handles variable gradient magnitudes across 50k features</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">alpha</span></td>
+            <td><span class="param-value">0.001</span></td>
+            <td><span class="param-desc">L2 weight decay; prevents overfitting on the ~49k boilerplate tokens that dominate the vocabulary</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">early_stopping</span></td>
+            <td><span class="param-value">True</span></td>
+            <td><span class="param-desc">Stops at epoch 12 (internal accuracy peaked at epoch 1 &mdash; see Finding #21 on findings page); n_iter_no_change=10 provides 10-epoch patience window</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">sample_weight</span></td>
+            <td><span class="param-value">compute_sample_weight</span></td>
+            <td><span class="param-desc">MLPClassifier does NOT support the class_weight parameter &mdash; must pass sample_weight array directly at .fit() time to handle class imbalance</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">note: pickle</span></td>
+            <td><span class="param-value">618 MB</span></td>
+            <td><span class="param-desc">Model pickle requires numpy &ge;2.x &mdash; use project .venv (python3.14 + numpy 2.3.5) to load; will fail silently with older numpy</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-cyan">val: macro F1 = 0.9500</span>
+      <span class="result-pill pill-gold">test: macro F1 = 0.9485 &#9733; FNC best</span>
+      <span class="result-pill pill-cyan">AUC = 0.9934</span>
+      <span class="result-pill pill-cyan">FN = 985 (lowest)</span>
+      <span class="result-pill pill-grey">81.4 min</span>
+      <span class="result-pill pill-red">LIAR &Delta; = &minus;0.4415</span>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════════════════
+       SECTION 6 — Char N-gram Vectorizer
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="section-card card-grey">
+    <div class="card-header card-header-grey">
+      <span class="section-title">6 &mdash; Char N-gram Vectorizer</span>
+      <span class="section-badge">Task_5a &mdash; Pending</span>
+    </div>
+
+    <div class="card-body">
+
+      <div class="pending-banner">
+        <strong>Status: not yet run.</strong> Script ready at <code>Task_5a_chargrams.py</code>.
+        Rationale documented below; expected runtime ~20&ndash;40 min.
+      </div>
+
+      <div class="sub-label">Planned Configuration</div>
+      <div class="code-block">
+        <pre><span class="kw">TfidfVectorizer</span>(
+    <span class="pa">analyzer</span>     = <span class="st">"char_wb"</span>,   <span class="cm"># character n-grams within word boundaries</span>
+    <span class="pa">ngram_range</span>  = <span class="va">(3, 5)</span>,      <span class="cm"># tri-, quad-, penta-grams</span>
+    <span class="pa">max_features</span> = <span class="va">100_000</span>,     <span class="cm"># char space is larger than word space</span>
+    <span class="pa">sublinear_tf</span> = <span class="va">True</span>,
+    <span class="pa">min_df</span>       = <span class="va">10</span>,          <span class="cm"># higher threshold — chars are very frequent</span>
+    <span class="pa">max_df</span>       = <span class="va">0.95</span>,
+    <span class="pa">norm</span>         = <span class="st">"l2"</span>,
+)</pre>
+      </div>
+
+      <div class="sub-label">Parameter Rationale</div>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Param</th>
+            <th>Value</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="param-name">analyzer</span></td>
+            <td><span class="param-value">"char_wb"</span></td>
+            <td><span class="param-desc">Pads word boundaries with space &mdash; " the" and "the " are distinct grams; captures sub-word patterns and writing style rather than domain vocabulary</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">ngram_range</span></td>
+            <td><span class="param-value">(3,&nbsp;5)</span></td>
+            <td><span class="param-desc">Captures ALL-CAPS abuse ("BREAKING", "EXPOSED"), repeated punctuation ("!!!"), spelling errors, deliberate obfuscation ("f@ke") &mdash; patterns invisible to word n-grams</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">max_features</span></td>
+            <td><span class="param-value">100,000</span></td>
+            <td><span class="param-desc">Character space is an order of magnitude larger than word space &mdash; 100k still well within RAM budget while covering the informative range</span></td>
+          </tr>
+          <tr>
+            <td><span class="param-name">min_df</span></td>
+            <td><span class="param-value">10</span></td>
+            <td><span class="param-desc">Higher than word vectorizer (5) because character grams are extremely common &mdash; need a stricter threshold to filter noise from the much larger vocabulary</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="status-note">
+        <strong style="color:#9ca3af;">Motivation:</strong> word TF-IDF learned website infrastructure tokens (adblock popups, NYT subscription forms, nav boilerplate).
+        Char n-grams capture writing style directly &mdash; a domain-agnostic signal that should generalise better to LIAR and close the &Delta; gap.<br><br>
+        <strong style="color:#9ca3af;">Run with:</strong> <code>python Task_5a_chargrams.py</code> &nbsp;&mdash;&nbsp; expected ~20&ndash;40 min
+      </div>
+
+    </div>
+
+    <div class="result-strip">
+      <span class="result-label">Results</span>
+      <span class="result-pill pill-grey">Not yet run &mdash; pending execution</span>
+      <span class="result-pill pill-grey">Expected: improved LIAR transfer</span>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════════════════════════════ FOOTER ═══════════════════════════ -->
+<footer class="footer">
+  FakeNewsCorpus Pipeline &mdash; Hyperparameter Tuning Reference &mdash; 2026-03-23
+</footer>
+
+</body>
+</html>

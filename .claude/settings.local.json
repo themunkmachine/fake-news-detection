@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc -l /Users/petergodtfredsen/Downloads/Course-Assignment-main/*.py)",
+      "Bash(ls -la /Users/petergodtfredsen/Downloads/Course-Assignment-main/*.py)",
+      "Bash(ls -la /Users/petergodtfredsen/Downloads/Course-Assignment-main/*.html)",
+      "Bash(ls -lh /Users/petergodtfredsen/Downloads/Course-Assignment-main/*.html)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}

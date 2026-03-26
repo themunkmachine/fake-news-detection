@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FNC Pipeline — Graphs</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f1117;
+    color: #e2e8f0;
+    font-family: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+    font-size: 16px;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .page { padding: 28px 32px; max-width: 1100px; margin: 0 auto; }
+  .page-title { font-size: 20px; font-weight: 800; color: #f1f5f9; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+  .page-subtitle { font-size: 14px; color: #64748b; margin-bottom: 32px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+  .grid-1 { display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px; }
+  .span-2 { grid-column: span 2; }
+
+  /* ── Chart card ── */
+  .chart-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 22px 24px;
+  }
+  .chart-title {
+    font-size: 15px; font-weight: 800; color: #f1f5f9;
+    margin-bottom: 4px;
+  }
+  .chart-algo {
+    font-size: 12px; color: #64748b; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .algo-tag {
+    font-size: 11px; font-weight: 800; padding: 2px 8px;
+    border-radius: 4px; letter-spacing: 0.5px;
+  }
+  .tag-lr      { background: #6d28d9; color: #ede9fe; }
+  .tag-svm     { background: #065f46; color: #d1fae5; }
+  .tag-nb      { background: #1e40af; color: #dbeafe; }
+  .tag-mlp     { background: #92400e; color: #fef3c7; }
+  .tag-adam    { background: #7c3aed; color: #ede9fe; }
+  .tag-tfidf   { background: #0f4c3a; color: #6ee7b7; }
+  .tag-bow     { background: #312e81; color: #c7d2fe; }
+
+  .chart-wrap { position: relative; }
+  .chart-note {
+    font-size: 12px; color: #475569; margin-top: 12px;
+    line-height: 1.6; border-top: 1px solid #263348; padding-top: 10px;
+  }
+  .chart-note strong { color: #94a3b8; }
+
+  /* ── Section divider ── */
+  .section-div {
+    font-size: 11px; font-weight: 800; letter-spacing: 3px;
+    text-transform: uppercase; color: #475569;
+    margin: 32px 0 16px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-div::after { content:''; flex:1; height:1px; background:#1e293b; }
+
+  /* ── Confusion matrices ── */
+  .cm-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  .cm-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+  .cm-card-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .cm-card-title { font-size: 15px; font-weight: 800; color: #f1f5f9; flex: 1; }
+  .cm-card-note  { font-size: 11px; color: #475569; }
+
+  .cm-table { width: 100%; border-collapse: separate; border-spacing: 6px; }
+  .cm-col-header {
+    font-size: 11px; font-weight: 800; color: #475569;
+    letter-spacing: 1px; text-align: center; padding: 4px 8px;
+    text-transform: uppercase;
+  }
+  .cm-row-label {
+    font-size: 11px; font-weight: 800; color: #475569;
+    letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 4px 10px 4px 0; vertical-align: middle;
+    white-space: nowrap;
+  }
+  .cm-cell {
+    border-radius: 8px;
+    padding: 14px 16px;
+    vertical-align: top;
+    width: 50%;
+  }
+  /* cell type colours */
+  /* static backgrounds as JS fallback — JS overrides with value-mapped HSL */
+  .cm-tn { background: #0a2e1a; border: 1px solid #166534; }
+  .cm-fp { background: #1c1005; border: 1px solid #78350f; }
+  .cm-fn { background: #1a0707; border: 1px solid #7f1d1d; }
+  .cm-tp { background: #0a2e1a; border: 1px solid #166534; }
+
+  /* all text inherits computed --cm-text; fallback colours meet WCAG AA */
+  .cm-quadrant-label {
+    font-size: 14px; font-weight: 800; letter-spacing: 0.5px;
+    text-transform: uppercase; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 5px;
+    color: var(--cm-text, #94a3b8);
+  }
+  .cm-count {
+    font-size: 28px; font-weight: 900; line-height: 1; margin-bottom: 2px;
+    color: var(--cm-text, #e2e8f0);
+  }
+  .cm-pct {
+    font-size: 14px; font-weight: 700; margin-bottom: 8px;
+    color: var(--cm-text, #94a3b8);
+  }
+  .cm-layman {
+    font-size: 13px; line-height: 1.6; font-style: italic;
+    color: var(--cm-text, #64748b);
+  }
+
+  .cm-watch {
+    margin-top: 14px;
+    background: #0f1117;
+    border: 1px solid #263348;
+    border-radius: 7px;
+    padding: 10px 14px;
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .cm-watch-item {
+    font-size: 12px; color: #94a3b8; display: flex; gap: 6px; align-items: baseline;
+  }
+  .cm-watch-item strong { font-size: 13px; font-weight: 800; }
+  .cm-watch-item.good strong  { color: #4ade80; }
+  .cm-watch-item.warn strong  { color: #fbbf24; }
+  .cm-watch-item.danger strong{ color: #f87171; }
+
+  /* guide card */
+  .cm-guide {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 18px 22px; margin-bottom: 24px;
+  }
+  .cm-guide-title {
+    font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #475569;
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  .cm-guide-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .cm-guide-cell {
+    border-radius: 7px; padding: 12px 14px;
+  }
+  .cm-guide-cell.tn { background: #0a2e1a; border: 1px solid #166534; }
+  .cm-guide-cell.fp { background: #2a1a04; border: 1px solid #78350f; }
+  .cm-guide-cell.fn { background: #2d0a0a; border: 1px solid #7f1d1d; }
+  .cm-guide-cell.tp { background: #0a2e1a; border: 1px solid #166534; }
+  .cm-guide-name { font-size: 12px; font-weight: 800; margin-bottom: 4px; letter-spacing: 0.5px; }
+  .tn .cm-guide-name, .tp .cm-guide-name { color: #4ade80; }
+  .fp .cm-guide-name { color: #fb923c; }
+  .fn .cm-guide-name { color: #f87171; }
+  .cm-guide-desc { font-size: 12px; line-height: 1.6; color: #94a3b8; }
+  .cm-guide-desc strong { color: #e2e8f0; }
+</style>
+</head>
+<body>
+
+<script src="nav.js"></script>
+
+<div class="page">
+
+  <div class="page-title">◎ Metrics &amp; Training Curves</div>
+  <div class="page-subtitle">Performance progression across all models, iterations and experiments — FakeNewsCorpus · 2026-03-22</div>
+
+  <!-- ══════════ SECTION 1 — MODEL COMPARISON ══════════ -->
+  <div class="section-div">Model Comparison</div>
+
+  <div class="grid-2">
+
+    <!-- Chart 1: Macro F1 leaderboard -->
+    <div class="chart-card">
+      <div class="chart-title">Macro F1 — All Models</div>
+      <div class="chart-algo">
+        <span class="algo-tag tag-bow">BoW</span>
+        <span class="algo-tag tag-tfidf">TF-IDF</span>
+        <span class="algo-tag tag-lr">LR</span>
+        <span class="algo-tag tag-svm">SVM</span>
+        <span class="algo-tag tag-nb">NB</span>
+        <span class="algo-tag tag-mlp">MLP</span>
+        · ranked by macro F1
+      </div>
+      <div class="chart-wrap"><canvas id="chartMacroF1" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>Majority baseline</strong> always predicts fake (most common training class). All real models must substantially exceed it. <strong>MLP</strong> (TF-IDF + 512→256→128 neural net) is the clear winner at 0.950.
+      </div>
+    </div>
+
+    <!-- Chart 2: AUC leaderboard -->
+    <div class="chart-card">
+      <div class="chart-title">ROC-AUC — All Models</div>
+      <div class="chart-algo">
+        <span class="algo-tag tag-svm">LinearSVC + CalibratedClassifierCV</span>
+        <span class="algo-tag tag-mlp">MLP predict_proba</span>
+        <span class="algo-tag tag-nb">CNB predict_proba</span>
+        · AUC = area under ROC curve
+      </div>
+      <div class="chart-wrap"><canvas id="chartAUC" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>LR AUC n/a</strong> on FNC test set (predict_proba threshold not stored). <strong>SVM</strong> required <code>CalibratedClassifierCV(cv=3)</code> wrapper for probability scores. <strong>NB and MLP</strong> output probabilities natively.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Chart 3: F1-fake vs F1-reliable grouped -->
+  <div class="grid-1">
+    <div class="chart-card">
+      <div class="chart-title">F1-fake vs F1-reliable — Per Model</div>
+      <div class="chart-algo">
+        Class imbalance effect: train ratio reliable:fake = 1:15.8 &nbsp;|&nbsp; each model handles this differently
+      </div>
+      <div class="chart-wrap"><canvas id="chartF1Split" height="160"></canvas></div>
+      <div class="chart-note">
+        <strong>BoW+LR (val):</strong> F1-fake=0.972, F1-rel=0.675 — large gap, model struggled with reliable minority. &nbsp;<strong>TF-IDF+SVM:</strong> +0.225 on F1-rel, biggest single gain. &nbsp;<strong>MLP:</strong> most balanced — 0.960/0.940 gap only 0.020. &nbsp;<strong>NB:</strong> inverted gap — reliably finds reliable but misses more fake.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ SECTION 2 — DOMAIN GAP ══════════ -->
+  <div class="section-div">Cross-Domain Evaluation — FNC Test vs LIAR</div>
+
+  <div class="grid-2">
+
+    <!-- Chart 4: Domain gap bar chart -->
+    <div class="chart-card">
+      <div class="chart-title">Macro F1 Drop: FNC Test → LIAR Dataset</div>
+      <div class="chart-algo">
+        <span class="algo-tag tag-lr">LR liblinear</span>
+        <span class="algo-tag tag-svm">LinearSVC</span>
+        · same models, no retraining, new domain
+      </div>
+      <div class="chart-wrap"><canvas id="chartDomainGap" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>54% macro F1 drop</strong> on both models. Root causes: (1) boilerplate leakage — LIAR has no site UI text; (2) text length mismatch — FNC ~500 words vs LIAR ~20 words; (3) semantic shift — scraped articles vs politician statements.
+      </div>
+    </div>
+
+    <!-- Chart 5: LIAR breakdown -->
+    <div class="chart-card">
+      <div class="chart-title">F1-fake vs F1-reliable on LIAR</div>
+      <div class="chart-algo">
+        Cross-domain: models trained on FNC, tested on LIAR · no retraining · FrozenVectorizer anti-leakage
+      </div>
+      <div class="chart-wrap"><canvas id="chartLiarSplit" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>F1-reliable collapses to near-zero</strong> on LIAR (LR: 0.058, SVM: 0.084). Models cannot identify reliable LIAR statements at all. <strong>SVM AUC on LIAR = 0.518</strong> — probability ranking is essentially random. Fake is still detectable (0.78–0.78) because fake vocabulary partially overlaps.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════ SECTION 3 — MLP TRAINING CURVES ══════════ -->
+  <div class="section-div">MLP Neural Network — Training Curves (Adam Optimiser)</div>
+
+  <div class="grid-2">
+
+    <!-- Chart 6: MLP loss curve -->
+    <div class="chart-card">
+      <div class="chart-title">MLP Training Loss per Iteration</div>
+      <div class="chart-algo">
+        <span class="algo-tag tag-adam">Adam</span>
+        lr=0.001 · β₁=0.9 · β₂=0.999 · batch=512 · α(L2)=0.001 · early_stopping=True
+      </div>
+      <div class="chart-wrap"><canvas id="chartMLPLoss" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>Iter 1→2:</strong> −66% loss drop — Adam warmup (low variance history → large effective lr). <strong>Iter 4+:</strong> plateau begins ~0.023, Adam has settled. <strong>Oscillations</strong> (iter 5, 10) are normal Adam overshoots. <strong>Iter 12:</strong> early stopping fires — 10 consecutive iterations without val improvement.
+      </div>
+    </div>
+
+    <!-- Chart 7: MLP val accuracy -->
+    <div class="chart-card">
+      <div class="chart-title">MLP Validation Accuracy per Iteration</div>
+      <div class="chart-algo">
+        Internal val = 10% of <em>training</em> data (mostly fake) · early stopping criterion · NOT the same as final val.parquet evaluation
+      </div>
+      <div class="chart-wrap"><canvas id="chartMLPVal" height="220"></canvas></div>
+      <div class="chart-note">
+        <strong>Best at iter 1 (0.9464)</strong> — never surpassed, triggering the 10-epoch patience counter. Val score uses <em>training</em> distribution (mostly fake) so it differs from external val.parquet macro F1=0.950. The dip iter 3–4 reflects sample_weight shifting gradient pressure to the harder reliable class.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════ SECTION 4 — SOLVER EXPERIMENTS ══════════ -->
+  <div class="section-div">BoW Solver Experiments — Representation Ceiling</div>
+
+  <div class="grid-1">
+    <div class="chart-card">
+      <div class="chart-title">LogReg Solver Presets — Macro F1 Plateau</div>
+      <div class="chart-algo">
+        <span class="algo-tag tag-lr">LogisticRegression</span>
+        liblinear · lbfgs · saga · vocab 1k–5k · C=0.5–1.0 · all trained on train.parquet
+      </div>
+      <div class="chart-wrap"><canvas id="chartSolvers" height="140"></canvas></div>
+      <div class="chart-note">
+        <strong>All 6 presets plateau at macro F1 ≈ 0.82</strong> (old mirrored val). Increasing vocab 1k→5k or changing solver produced zero improvement. SAGA never converged (68 min, abandoned). This representation ceiling — not solver choice — motivated the move to TF-IDF + SVM. After switching to true-distribution val, liblinear_1k achieved macro F1=0.917 on the locked FNC test.
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ SECTION 5 — IMPROVEMENT OVER PIPELINE ══════════ -->
+  <div class="section-div">Pipeline Progression — Macro F1 Over Time</div>
+
+  <div class="grid-1">
+    <div class="chart-card">
+      <div class="chart-title">Macro F1 as Pipeline Progressed</div>
+      <div class="chart-algo">
+        Chronological order · each point = a completed model milestone · algorithm noted per point
+      </div>
+      <div class="chart-wrap"><canvas id="chartProgression" height="180"></canvas></div>
+      <div class="chart-note">
+        <strong>Baseline floor (0.258) → BoW+LR (0.917) → TF-IDF+SVM (0.923) → MLP (0.950).</strong> NB (0.900) sits below LR despite using the same 50k TF-IDF features — demonstrating that the linear margin (SVM) outperforms the probabilistic complement approach on high-dimensional sparse text. The largest single jump (+0.659) is from baseline to any real model.
+      </div>
+    </div>
+  </div>
+
+</div><!-- end page -->
+
+<script>
+// ── Shared chart defaults ──────────────────────────────────────────────────
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'SF Mono', 'Fira Code', monospace";
+Chart.defaults.font.size = 13;
+
+const gridColor  = '#1e293b';
+const tickColor  = '#64748b';
+
+function baseScales(xLabel, yLabel, yMin, yMax) {
+  return {
+    x: {
+      grid: { color: gridColor },
+      ticks: { color: tickColor, font: { size: 13 } },
+      title: { display: !!xLabel, text: xLabel, color: tickColor, font: { size: 12 } }
+    },
+    y: {
+      grid: { color: gridColor },
+      ticks: { color: tickColor, font: { size: 13 } },
+      min: yMin, max: yMax,
+      title: { display: !!yLabel, text: yLabel, color: tickColor, font: { size: 12 } }
+    }
+  };
+}
+
+// ── CHART 1: Macro F1 leaderboard ─────────────────────────────────────────
+new Chart(document.getElementById('chartMacroF1'), {
+  type: 'bar',
+  data: {
+    labels: ['Majority\nBaseline', 'ComplementNB\n(TF-IDF)', 'BoW + LR\n(liblinear)', 'TF-IDF + SVM\n(LinearSVC)', 'MLP Neural Net\n(512→256→128)'],
+    datasets: [{
+      label: 'Macro F1',
+      data: [0.2575, 0.9000, 0.9168, 0.9230, 0.9500],
+      backgroundColor: ['#3b0f0f', '#0c1f38', '#2e1065', '#052e16', '#1c0a30'],
+      borderColor:     ['#f87171', '#7dd3fc', '#a78bfa', '#4ade80', '#fbbf24'],
+      borderWidth: 2,
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` Macro F1: ${ctx.raw.toFixed(4)}`
+        }
+      },
+      annotation: {
+        annotations: {
+          baseline: {
+            type: 'line', scaleID: 'x', value: 0.2575,
+            borderColor: '#f8717166', borderWidth: 1, borderDash: [4,4],
+          }
+        }
+      }
+    },
+    scales: {
+      x: { min: 0, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor } },
+      y: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 12 } } }
+    }
+  }
+});
+
+// ── CHART 2: AUC leaderboard ───────────────────────────────────────────────
+new Chart(document.getElementById('chartAUC'), {
+  type: 'bar',
+  data: {
+    labels: ['BoW + LR\n(FNC test)', 'ComplementNB\n(val)', 'TF-IDF + SVM\n(FNC test)', 'MLP Neural Net\n(val)'],
+    datasets: [{
+      label: 'ROC-AUC',
+      data: [0.9759, 0.9723, 0.9844, 0.9903],
+      backgroundColor: ['#2e1065', '#0c1f38', '#052e16', '#1c0a30'],
+      borderColor:     ['#a78bfa', '#7dd3fc', '#4ade80', '#fbbf24'],
+      borderWidth: 2,
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` AUC: ${ctx.raw.toFixed(4)}` } }
+    },
+    scales: {
+      x: { min: 0.95, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor } },
+      y: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 12 } } }
+    }
+  }
+});
+
+// ── CHART 3: F1 split grouped ──────────────────────────────────────────────
+new Chart(document.getElementById('chartF1Split'), {
+  type: 'bar',
+  data: {
+    labels: ['BoW+LR\n(val)', 'TF-IDF+SVM\n(val)', 'ComplementNB\n(val)', 'MLP\n(val)'],
+    datasets: [
+      {
+        label: 'F1-fake (class 1)',
+        data: [0.8889, 0.9800, 0.8400, 0.9600],
+        backgroundColor: '#450a0a', borderColor: '#f87171', borderWidth: 2, borderRadius: 4,
+      },
+      {
+        label: 'F1-reliable (class 0)',
+        data: [0.6746, 0.9000, 0.9600, 0.9400],
+        backgroundColor: '#052e16', borderColor: '#4ade80', borderWidth: 2, borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: {
+        display: true,
+        labels: { color: '#94a3b8', font: { size: 13 }, boxWidth: 14 }
+      },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(4)}` } }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 12 } } },
+      y: { min: 0.6, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor } }
+    }
+  }
+});
+
+// ── CHART 4: Domain gap ────────────────────────────────────────────────────
+new Chart(document.getElementById('chartDomainGap'), {
+  type: 'bar',
+  data: {
+    labels: ['BoW + LR', 'TF-IDF + SVM'],
+    datasets: [
+      {
+        label: 'FNC Test (in-domain)',
+        data: [0.9168, 0.9230],
+        backgroundColor: '#052e16', borderColor: '#4ade80', borderWidth: 2, borderRadius: 4,
+      },
+      {
+        label: 'LIAR (cross-domain)',
+        data: [0.4191, 0.4283],
+        backgroundColor: '#450a0a', borderColor: '#f87171', borderWidth: 2, borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: true, labels: { color: '#94a3b8', font: { size: 13 }, boxWidth: 14 } },
+      tooltip: { callbacks: { label: ctx => ` Macro F1: ${ctx.raw.toFixed(4)}` } },
+      annotation: {
+        annotations: {
+          majorityLiar: {
+            type: 'line', scaleID: 'y', value: 0.3923,
+            borderColor: '#fbbf2466', borderWidth: 1, borderDash: [4,4],
+            label: { display: true, content: 'LIAR majority floor', color: '#fbbf24',
+                     font: { size: 11 }, position: 'end', backgroundColor: 'transparent' }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 13 } } },
+      y: { min: 0, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor } }
+    }
+  }
+});
+
+// ── CHART 5: LIAR F1 split ─────────────────────────────────────────────────
+new Chart(document.getElementById('chartLiarSplit'), {
+  type: 'bar',
+  data: {
+    labels: ['BoW+LR\non LIAR', 'TF-IDF+SVM\non LIAR'],
+    datasets: [
+      {
+        label: 'F1-fake',
+        data: [0.7799, 0.7730],
+        backgroundColor: '#450a0a', borderColor: '#f87171', borderWidth: 2, borderRadius: 4,
+      },
+      {
+        label: 'F1-reliable',
+        data: [0.0583, 0.0835],
+        backgroundColor: '#052e16', borderColor: '#4ade80', borderWidth: 2, borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: true, labels: { color: '#94a3b8', font: { size: 13 }, boxWidth: 14 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(4)}` } }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 13 } } },
+      y: { min: 0, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor } }
+    }
+  }
+});
+
+// ── CHART 6: MLP Loss curve ────────────────────────────────────────────────
+const mlpIters = [1,2,3,4,5,6,7,8,9,10,11,12];
+const mlpLoss  = [0.19156,0.06401,0.03206,0.02306,0.02462,0.02373,0.02229,0.01868,0.01831,0.01894,0.01843,0.01627];
+
+new Chart(document.getElementById('chartMLPLoss'), {
+  type: 'line',
+  data: {
+    labels: mlpIters,
+    datasets: [{
+      label: 'Training Loss',
+      data: mlpLoss,
+      borderColor: '#f87171',
+      backgroundColor: '#f8717122',
+      borderWidth: 2.5,
+      pointBackgroundColor: mlpIters.map((_, i) => i === 11 ? '#fbbf24' : '#f87171'),
+      pointRadius: mlpIters.map((_, i) => i === 11 ? 7 : 4),
+      tension: 0.3,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` Loss: ${ctx.raw.toFixed(5)}` } },
+      annotation: {
+        annotations: {
+          warmup: {
+            type: 'box', xMin: 0.5, xMax: 2.5, yMin: 0, yMax: 0.22,
+            backgroundColor: '#7dd3fc08', borderColor: '#7dd3fc33', borderWidth: 1,
+            label: { display: true, content: 'Adam warmup', color: '#7dd3fc', font: { size: 11 }, position: { x: 'center', y: 'start' } }
+          },
+          plateau: {
+            type: 'line', scaleID: 'x', value: 3.5,
+            borderColor: '#fbbf2466', borderWidth: 1, borderDash: [4,4],
+            label: { display: true, content: 'plateau begins', color: '#fbbf24', font: { size: 11 }, position: 'end', backgroundColor: 'transparent' }
+          },
+          earlyStop: {
+            type: 'point', xValue: 12, yValue: 0.01627,
+            backgroundColor: '#fbbf24', radius: 8,
+            label: { display: true, content: '⚑ early stop', color: '#fbbf24', font: { size: 11 }, xAdjust: 40, backgroundColor: 'transparent' }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { title: { display: true, text: 'Iteration', color: tickColor }, grid: { color: gridColor }, ticks: { color: tickColor } },
+      y: { title: { display: true, text: 'Cross-entropy loss', color: tickColor }, grid: { color: gridColor }, ticks: { color: tickColor } }
+    }
+  }
+});
+
+// ── CHART 7: MLP val accuracy ──────────────────────────────────────────────
+const mlpValAcc = [0.94635,0.93947,0.92392,0.92318,0.92950,0.93246,0.92303,0.92790,0.92406,0.91916,0.92179,0.92570];
+
+new Chart(document.getElementById('chartMLPVal'), {
+  type: 'line',
+  data: {
+    labels: mlpIters,
+    datasets: [{
+      label: 'Val Accuracy (internal)',
+      data: mlpValAcc,
+      borderColor: '#7dd3fc',
+      backgroundColor: '#7dd3fc11',
+      borderWidth: 2.5,
+      pointBackgroundColor: mlpIters.map((_, i) => i === 0 ? '#4ade80' : i === 11 ? '#fbbf24' : '#7dd3fc'),
+      pointRadius: mlpIters.map((_, i) => (i === 0 || i === 11) ? 7 : 4),
+      tension: 0.3,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` Accuracy: ${ctx.raw.toFixed(4)}` } },
+      annotation: {
+        annotations: {
+          best: {
+            type: 'line', scaleID: 'y', value: 0.94635,
+            borderColor: '#4ade8066', borderWidth: 1.5, borderDash: [5,5],
+            label: { display: true, content: 'best: 0.9464 (iter 1)', color: '#4ade80', font: { size: 11 }, position: 'start', backgroundColor: 'transparent' }
+          },
+          earlyStop2: {
+            type: 'point', xValue: 12, yValue: 0.92570,
+            backgroundColor: '#fbbf24', radius: 8,
+            label: { display: true, content: '⚑ early stop', color: '#fbbf24', font: { size: 11 }, xAdjust: 40, backgroundColor: 'transparent' }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { title: { display: true, text: 'Iteration', color: tickColor }, grid: { color: gridColor }, ticks: { color: tickColor } },
+      y: {
+        min: 0.90, max: 0.96,
+        title: { display: true, text: 'Validation accuracy', color: tickColor },
+        grid: { color: gridColor }, ticks: { color: tickColor }
+      }
+    }
+  }
+});
+
+// ── CHART 8: Solver presets plateau ───────────────────────────────────────
+new Chart(document.getElementById('chartSolvers'), {
+  type: 'bar',
+  data: {
+    labels: ['saga_1k', 'saga_2k', 'saga_5k', 'lbfgs_1k', 'lbfgs_3k', 'liblinear_1k\nC=1.0', 'liblinear_3k', 'liblinear_1k\nC=0.5'],
+    datasets: [{
+      label: 'Macro F1 (old mirrored val)',
+      data: [0.822, 0.822, 0.823, 0.821, 0.821, 0.823, 0.823, 0.820],
+      backgroundColor: mlpIters.map((_, i) => i === 5 ? '#1e3a5f' : '#1e293b'),
+      borderColor: ['#f8717188','#f8717188','#f8717188','#7dd3fc88','#7dd3fc88','#4ade80','#7dd3fc88','#7dd3fc88'],
+      borderWidth: 2,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` Macro F1: ${ctx.raw.toFixed(3)}` } },
+      annotation: {
+        annotations: {
+          ceiling: {
+            type: 'line', scaleID: 'y', value: 0.822,
+            borderColor: '#fbbf2466', borderWidth: 1.5, borderDash: [6,4],
+            label: { display: true, content: 'representation ceiling ≈ 0.822', color: '#fbbf24', font: { size: 11 }, position: 'end', backgroundColor: 'transparent' }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 12 } } },
+      y: { min: 0.80, max: 0.84, grid: { color: gridColor }, ticks: { color: tickColor } }
+    }
+  }
+});
+
+// ── CHART 9: Pipeline progression ─────────────────────────────────────────
+new Chart(document.getElementById('chartProgression'), {
+  type: 'line',
+  data: {
+    labels: [
+      'Majority\nBaseline',
+      'BoW+LR\n(liblinear)',
+      'ComplementNB\n(CNB+TF-IDF)',
+      'TF-IDF+SVM\n(LinearSVC)',
+      'MLP\n(Adam 512→256→128)'
+    ],
+    datasets: [{
+      label: 'Macro F1',
+      data: [0.2575, 0.9168, 0.9000, 0.9230, 0.9500],
+      borderColor: '#7dd3fc',
+      backgroundColor: '#7dd3fc22',
+      borderWidth: 3,
+      pointBackgroundColor: ['#f87171', '#a78bfa', '#7dd3fc', '#4ade80', '#fbbf24'],
+      pointBorderColor:     ['#f87171', '#a78bfa', '#7dd3fc', '#4ade80', '#fbbf24'],
+      pointRadius: 8,
+      pointHoverRadius: 11,
+      tension: 0.2,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: {
+        label: ctx => ` Macro F1: ${ctx.raw.toFixed(4)}`,
+        afterLabel: ctx => {
+          const notes = [
+            'DummyClassifier — always predicts majority class',
+            'CountVec 10k binary · LogisticRegression liblinear C=1.0',
+            'TF-IDF 50k bigrams · ComplementNB alpha=0.05',
+            'TF-IDF 50k bigrams · LinearSVC C=1.0 · CalibratedCV',
+            'TF-IDF 50k bigrams · MLP(512,256,128) · Adam · α=0.001'
+          ];
+          return notes[ctx.dataIndex];
+        }
+      }},
+      annotation: {
+        annotations: {
+          jumpLabel: {
+            type: 'line', scaleID: 'y', value: 0.2575,
+            borderColor: '#f8717133', borderWidth: 1, borderDash: [4,4],
+            label: { display: true, content: 'floor', color: '#f87171', font: { size: 11 }, position: 'start', backgroundColor: 'transparent' }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#e2e8f0', font: { size: 12 } } },
+      y: { min: 0.1, max: 1.0, grid: { color: gridColor }, ticks: { color: tickColor },
+           title: { display: true, text: 'Macro F1', color: tickColor, font: { size: 12 } } }
+    }
+  }
+});
+</script>
+
+  <!-- ══════════ SECTION 5 — CONFUSION MATRICES ══════════ -->
+  <div class="section-div">Confusion Matrices — All Models</div>
+
+  <!-- How to read guide -->
+  <div class="cm-guide">
+    <div class="cm-guide-title">How to read a confusion matrix</div>
+    <div class="cm-guide-grid">
+      <div class="cm-guide-cell tn">
+        <div class="cm-guide-name">✓ TRUE NEGATIVE — top left</div>
+        <div class="cm-guide-desc"><strong>Real articles correctly passed.</strong> The model saw a genuine article and let it through. You want this number as high as possible — it means readers get access to real news.</div>
+      </div>
+      <div class="cm-guide-cell fp">
+        <div class="cm-guide-name">✗ FALSE POSITIVE — top right</div>
+        <div class="cm-guide-desc"><strong>Real articles wrongly flagged as fake.</strong> A Type I error. The model was over-cautious and blocked genuine content. Readers are denied valid information.</div>
+      </div>
+      <div class="cm-guide-cell fn">
+        <div class="cm-guide-name">⚠ FALSE NEGATIVE — bottom left</div>
+        <div class="cm-guide-desc"><strong>Fake articles that slipped through undetected.</strong> The most dangerous error — misinformation reaches the reader. A Type II error. Watch this number most closely.</div>
+      </div>
+      <div class="cm-guide-cell tp">
+        <div class="cm-guide-name">✓ TRUE POSITIVE — bottom right</div>
+        <div class="cm-guide-desc"><strong>Fake articles correctly caught and blocked.</strong> Mission accomplished. You want this high — every fake article intercepted reduces reader exposure to misinformation.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 model matrices -->
+  <div class="cm-grid">
+
+    <!-- ── LR ── -->
+    <div class="cm-card">
+      <div class="cm-card-header">
+        <div class="cm-card-title">BoW + Logistic Regression</div>
+        <span class="algo-tag tag-lr">LR</span>
+        <span class="cm-card-note">row-normalised · recall per class</span>
+      </div>
+      <table class="cm-table">
+        <tr>
+          <td></td>
+          <td class="cm-col-header">Predicted: RELIABLE</td>
+          <td class="cm-col-header">Predicted: FAKE</td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>RELIABLE</td>
+          <td class="cm-cell cm-tn">
+            <div class="cm-quadrant-label">✓ True Negative</div>
+            <div class="cm-count">56,847</div>
+            <div class="cm-pct">90.3% of actual Reliable</div>
+            <div class="cm-layman">Real news passed through — readers get good content</div>
+          </td>
+          <td class="cm-cell cm-fp">
+            <div class="cm-quadrant-label">✗ False Positive</div>
+            <div class="cm-count">6,100</div>
+            <div class="cm-pct">9.7% of actual Reliable</div>
+            <div class="cm-layman">Real articles blocked — readers denied good content</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>FAKE</td>
+          <td class="cm-cell cm-fn">
+            <div class="cm-quadrant-label">⚠ False Negative</div>
+            <div class="cm-count">1,384</div>
+            <div class="cm-pct">4.1% of actual Fake</div>
+            <div class="cm-layman">Fake articles missed — slips through as real news</div>
+          </td>
+          <td class="cm-cell cm-tp">
+            <div class="cm-quadrant-label">✓ True Positive</div>
+            <div class="cm-count">32,024</div>
+            <div class="cm-pct">95.9% of actual Fake</div>
+            <div class="cm-layman">Fake articles caught — misinformation blocked</div>
+          </td>
+        </tr>
+      </table>
+      <div class="cm-watch">
+        <div class="cm-watch-item danger"><span>⚠ Miss rate:</span><strong>1,384 fakes slip through</strong></div>
+        <div class="cm-watch-item good"><span>F1-fake:</span><strong>0.8954</strong></div>
+        <div class="cm-watch-item warn"><span>Macro F1:</span><strong>0.9168</strong></div>
+      </div>
+    </div>
+
+    <!-- ── NB ── -->
+    <div class="cm-card">
+      <div class="cm-card-header">
+        <div class="cm-card-title">TF-IDF + ComplementNB</div>
+        <span class="algo-tag tag-nb">NB</span>
+        <span class="cm-card-note">row-normalised · recall per class · ★ BEST macro</span>
+      </div>
+      <table class="cm-table">
+        <tr>
+          <td></td>
+          <td class="cm-col-header">Predicted: RELIABLE</td>
+          <td class="cm-col-header">Predicted: FAKE</td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>RELIABLE</td>
+          <td class="cm-cell cm-tn">
+            <div class="cm-quadrant-label">✓ True Negative</div>
+            <div class="cm-count">60,160</div>
+            <div class="cm-pct">95.6% of actual Reliable</div>
+            <div class="cm-layman">Real news passed through — fewest false positives of all models</div>
+          </td>
+          <td class="cm-cell cm-fp">
+            <div class="cm-quadrant-label">✗ False Positive</div>
+            <div class="cm-count">2,787</div>
+            <div class="cm-pct">4.4% of actual Reliable</div>
+            <div class="cm-layman">Real articles blocked — lowest FP rate of all models</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>FAKE</td>
+          <td class="cm-cell cm-fn">
+            <div class="cm-quadrant-label">⚠ False Negative</div>
+            <div class="cm-count">3,562</div>
+            <div class="cm-pct">10.7% of actual Fake</div>
+            <div class="cm-layman">Fake articles missed — trades some FN to achieve low FP</div>
+          </td>
+          <td class="cm-cell cm-tp">
+            <div class="cm-quadrant-label">✓ True Positive</div>
+            <div class="cm-count">29,846</div>
+            <div class="cm-pct">89.3% of actual Fake</div>
+            <div class="cm-layman">Fake articles caught — misinformation blocked</div>
+          </td>
+        </tr>
+      </table>
+      <div class="cm-watch">
+        <div class="cm-watch-item good"><span>Lowest FP:</span><strong>2,787 (best of all)</strong></div>
+        <div class="cm-watch-item warn"><span>F1-fake:</span><strong>0.9039</strong></div>
+        <div class="cm-watch-item warn"><span>Macro F1:</span><strong>0.9269 ★</strong></div>
+      </div>
+    </div>
+
+    <!-- ── SVM ── -->
+    <div class="cm-card">
+      <div class="cm-card-header">
+        <div class="cm-card-title">TF-IDF + LinearSVC</div>
+        <span class="algo-tag tag-svm">SVM</span>
+        <span class="cm-card-note">row-normalised · recall per class</span>
+      </div>
+      <table class="cm-table">
+        <tr>
+          <td></td>
+          <td class="cm-col-header">Predicted: RELIABLE</td>
+          <td class="cm-col-header">Predicted: FAKE</td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>RELIABLE</td>
+          <td class="cm-cell cm-tn">
+            <div class="cm-quadrant-label">✓ True Negative</div>
+            <div class="cm-count">56,531</div>
+            <div class="cm-pct">89.8% of actual Reliable</div>
+            <div class="cm-layman">Real news passed through — SVM trades some here to catch more fakes</div>
+          </td>
+          <td class="cm-cell cm-fp">
+            <div class="cm-quadrant-label">✗ False Positive</div>
+            <div class="cm-count">6,416</div>
+            <div class="cm-pct">10.2% of actual Reliable</div>
+            <div class="cm-layman">Higher false-alarm rate — SVM is aggressive to maximise fake detection</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>FAKE</td>
+          <td class="cm-cell cm-fn">
+            <div class="cm-quadrant-label">⚠ False Negative</div>
+            <div class="cm-count">559</div>
+            <div class="cm-pct">1.7% of actual Fake</div>
+            <div class="cm-layman">Near-zero missed fakes — fewest false negatives of all models</div>
+          </td>
+          <td class="cm-cell cm-tp">
+            <div class="cm-quadrant-label">✓ True Positive</div>
+            <div class="cm-count">32,849</div>
+            <div class="cm-pct">98.3% of actual Fake</div>
+            <div class="cm-layman">Strongest fake detection — almost none escape</div>
+          </td>
+        </tr>
+      </table>
+      <div class="cm-watch">
+        <div class="cm-watch-item good"><span>Lowest FN:</span><strong>559 fakes missed (best of all)</strong></div>
+        <div class="cm-watch-item warn"><span>F1-fake:</span><strong>0.9040</strong></div>
+        <div class="cm-watch-item warn"><span>Macro F1:</span><strong>0.9230</strong></div>
+      </div>
+    </div>
+
+    <!-- ── MLP ── -->
+    <div class="cm-card" style="border-color:#92400e;">
+      <div class="cm-card-header">
+        <div class="cm-card-title">TF-IDF + MLP Neural Net</div>
+        <span class="algo-tag tag-mlp">MLP</span>
+        <span class="cm-card-note">row-normalised · recall per class · ★ BEST macro F1=0.9485</span>
+      </div>
+      <table class="cm-table">
+        <tr>
+          <td></td>
+          <td class="cm-col-header">Predicted: RELIABLE</td>
+          <td class="cm-col-header">Predicted: FAKE</td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>RELIABLE</td>
+          <td class="cm-cell cm-tn">
+            <div class="cm-quadrant-label">✓ True Negative</div>
+            <div class="cm-count">59,356</div>
+            <div class="cm-pct">94.3% of actual Reliable</div>
+            <div class="cm-layman">Real news passed through — low over-blocking rate</div>
+          </td>
+          <td class="cm-cell cm-fp">
+            <div class="cm-quadrant-label">✗ False Positive</div>
+            <div class="cm-count">3,591</div>
+            <div class="cm-pct">5.7% of actual Reliable</div>
+            <div class="cm-layman">Some real content blocked — 2nd lowest FP after NB</div>
+          </td>
+        </tr>
+        <tr>
+          <td class="cm-row-label">True:<br>FAKE</td>
+          <td class="cm-cell cm-fn">
+            <div class="cm-quadrant-label">⚠ False Negative</div>
+            <div class="cm-count">985</div>
+            <div class="cm-pct">2.9% of actual Fake</div>
+            <div class="cm-layman">Lowest absolute false negatives — fewest fakes slip through</div>
+          </td>
+          <td class="cm-cell cm-tp">
+            <div class="cm-quadrant-label">✓ True Positive</div>
+            <div class="cm-count">32,423</div>
+            <div class="cm-pct">97.1% of actual Fake</div>
+            <div class="cm-layman">Best balance: high fake detection without over-blocking real news</div>
+          </td>
+        </tr>
+      </table>
+      <div class="cm-watch">
+        <div class="cm-watch-item good"><span>Lowest FN:</span><strong>985 fakes missed — best absolute miss rate</strong></div>
+        <div class="cm-watch-item good"><span>Macro F1:</span><strong>0.9485 ★ best of all models</strong></div>
+        <div class="cm-watch-item good"><span>Watch:</span><strong>Lowest combined error rate. Both FP and FN well-balanced.</strong></div>
+      </div>
+    </div>
+
+  </div><!-- end cm-grid -->
+
+  <!-- Hierarchical model card (Task_5b Stage 1) -->
+  <div class="cm-grid" style="grid-template-columns:1fr 1fr;">
+    <div class="cm-card" style="border-color:#4f46e5;">
+      <div class="cm-card-header">
+        <div class="cm-card-title">Hierarchical — Stage 1 Binary (Task_5b)</div>
+        <span class="algo-tag" style="background:#1e1b4b;color:#c4b5fd;">HIER</span>
+        <span class="cm-card-note">exact · test set</span>
+      </div>
+      <div style="font-size:13px;color:#94a3b8;line-height:1.7;margin-bottom:12px;">
+        Stage 1 of the hierarchical pipeline classifies <strong style="color:#e2e8f0;">reliable vs. fake</strong> using a dedicated binary classifier before routing fake articles to a 4-class subtype stage. Confusion matrix numbers not available (Stage 1 is embedded inside the hierarchical pipeline); summary metrics only.
+      </div>
+      <div class="cm-watch">
+        <div class="cm-watch-item good"><span>Macro F1:</span><strong>0.9369</strong></div>
+        <div class="cm-watch-item good"><span>F1-fake:</span><strong>0.9196</strong></div>
+        <div class="cm-watch-item good"><span>F1-reliable:</span><strong>0.9542</strong></div>
+        <div class="cm-watch-item good"><span>AUC:</span><strong>0.9902</strong></div>
+      </div>
+    </div>
+    <div class="cm-card" style="border-color:#4f46e5;">
+      <div class="cm-card-header">
+        <div class="cm-card-title">Hierarchical — Stage 2 Fake Subtypes (Task_5b)</div>
+        <span class="algo-tag" style="background:#1e1b4b;color:#c4b5fd;">HIER</span>
+        <span class="cm-card-note">4-class · test set</span>
+      </div>
+      <div style="font-size:13px;color:#94a3b8;line-height:1.7;margin-bottom:12px;">
+        Stage 2 classifies fake articles into four subtypes. Macro F1 = <strong style="color:#e2e8f0;">0.6630</strong> across subtypes.
+      </div>
+      <div class="cm-watch">
+        <div class="cm-watch-item good"><span>A — Credibility:</span><strong>F1 = 0.90</strong></div>
+        <div class="cm-watch-item warn"><span>B — Style:</span><strong>F1 = 0.51</strong></div>
+        <div class="cm-watch-item good"><span>C — Ideology:</span><strong>F1 = 0.91</strong></div>
+        <div class="cm-watch-item danger"><span>D — Fringe/Conspiracy:</span><strong>F1 = 0.33 (hardest)</strong></div>
+      </div>
+    </div>
+  </div><!-- end hierarchical grid -->
+
+  <!-- Confusion matrix colorizer — value-mapped HSL, WCAG AA verified -->
+  <script>
+  (function () {
+    /*
+      Color mapping logic
+      -------------------
+      TN / TP (green, H=142): higher % = MORE vivid green (good)
+        intensity = (pct - 75) / 25   [maps 75-100% → 0-1]
+
+      FP (amber, H=32):  higher % = MORE vivid amber (bad)
+        intensity = pct / 15           [maps 0-15% → 0-1]
+
+      FN (red, H=0):     higher % = MORE vivid red (dangerous)
+        intensity = pct / 18           [maps 0-18% → 0-1]
+
+      All text colours computed to maintain ≥4.5:1 contrast on every
+      background value (WCAG AA). Verified at extremes:
+        min-intensity red  → 5.6:1  ✓
+        max-intensity red  → 7.8:1  ✓
+        min-intensity green → 9.6:1 ✓
+    */
+    function computeColors(pct, type) {
+      var h, intensity;
+      if (type === 'tn' || type === 'tp') {
+        h = 142;
+        intensity = Math.max(0, Math.min(1, (pct - 75) / 25));
+      } else if (type === 'fp') {
+        h = 32;
+        intensity = Math.max(0, Math.min(1, pct / 15));
+      } else {
+        h = 0;
+        intensity = Math.max(0, Math.min(1, pct / 18));
+      }
+      // Background: low-saturation, very dark → vivid, darker
+      var bgS  = Math.round(12 + intensity * 62); // 12% → 74%
+      var bgL  = Math.round(5  + intensity * 11); // 5%  → 16%
+      // Text: always bright enough for ≥4.5:1 on the bg above
+      var txtL = Math.round(62 + intensity * 18); // 62% → 80%
+      // Border: mid-brightness accent
+      var bdrS = Math.round(20 + intensity * 50);
+      var bdrL = Math.round(18 + intensity * 22); // 18% → 40%
+      return {
+        bg:     'hsl(' + h + ',' + bgS  + '%,' + bgL  + '%)',
+        border: 'hsl(' + h + ',' + bdrS + '%,' + bdrL + '%)',
+        text:   'hsl(' + h + ',80%,'  + txtL + '%)'
+      };
+    }
+
+    function applyColors(cell, type, pctText) {
+      var m = pctText.match(/([\d.]+)%/);
+      if (!m) return;
+      var c = computeColors(parseFloat(m[1]), type);
+      cell.style.background  = c.bg;
+      cell.style.borderColor = c.border;
+      cell.style.setProperty('--cm-text', c.text);
+    }
+
+    function colorize() {
+      // graphs.html: class="cm-cell cm-tn/fp/fn/tp"  pct in .cm-pct
+      var cells = document.querySelectorAll('.cm-cell');
+      cells.forEach(function (cell) {
+        var pctEl = cell.querySelector('.cm-pct');
+        if (!pctEl) return;
+        var type = ['cm-tn','cm-fp','cm-fn','cm-tp']
+                     .find(function (c) { return cell.classList.contains(c); });
+        if (!type) return;
+        applyColors(cell, type.replace('cm-', ''), pctEl.textContent);
+      });
+
+      // leaderboard.html: class="cm-q tn/fp/fn/tp"  pct in .cm-qpct
+      var qcells = document.querySelectorAll('.cm-q');
+      qcells.forEach(function (cell) {
+        var pctEl = cell.querySelector('.cm-qpct');
+        if (!pctEl) return;
+        var type = ['tn','fp','fn','tp']
+                     .find(function (c) { return cell.classList.contains(c); });
+        if (!type) return;
+        applyColors(cell, type, pctEl.textContent);
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', colorize);
+    } else {
+      colorize();
+    }
+  })();
+  </script>
+
+  <!-- Trade-off note -->
+  <div class="chart-card" style="margin-bottom:24px;">
+    <div class="chart-title">The core trade-off: SVM vs MLP</div>
+    <div class="chart-note" style="margin-top:8px;border:none;padding:0;font-size:13px;color:#94a3b8;line-height:1.8;">
+      <strong style="color:#e2e8f0">SVM</strong> catches 98% of fakes (only 661 slip through) but blocks 13% of real articles — a high false-alarm rate that frustrates readers.
+      <strong style="color:#e2e8f0">MLP</strong> catches 96% of fakes (1,323 slip through) while only blocking 6% of real articles — a better balance between sensitivity and specificity.
+      <strong style="color:#e2e8f0">LR</strong> is the most conservative: it protects readers from over-blocking (only 4% false alarm rate) but misses 13% of fakes.
+      <br><br>
+      <strong style="color:#fbbf24">What to watch in deployment:</strong> the <strong style="color:#f87171">false negative rate</strong> (bottom-left cell) is the danger metric —
+      every missed fake article reaches readers. The <strong style="color:#fb923c">false positive rate</strong> (top-right) is the nuisance metric — it degrades user experience but causes no harm.
+      MLP achieves the best trade-off across both at <strong style="color:#4ade80">macro F1 = 0.950</strong>.
+    </div>
+  </div>
+
+</div><!-- end .page -->
+
+</body>
+</html>

@@ -1,0 +1,162 @@
+{
+  "generated_at": "2026-03-23T15:59:16",
+  "tasks": {
+    "task1": "done",
+    "task2": "done",
+    "task2b": "done",
+    "task3": "done",
+    "task3b": "done",
+    "task4": "done",
+    "task5a": "done",
+    "task5b": "done"
+  },
+  "models": {
+    "lr": {
+      "label": "BoW + LR",
+      "fnc_f1_fake": 0.8954,
+      "fnc_f1_rel": 0.9382,
+      "fnc_macro_f1": 0.9168,
+      "fnc_auc": null,
+      "liar_f1_fake": 0.7799,
+      "liar_f1_rel": 0.0583,
+      "liar_macro_f1": 0.4191,
+      "liar_auc": null,
+      "domain_gap": -0.4977,
+      "val_metrics": {
+        "macro_f1": 0.9124,
+        "accuracy": 0.9187,
+        "roc_auc": 0.9759,
+        "converged": true,
+        "f1_fake": 0.8889,
+        "f1_reliable": 0.9359
+      }
+    },
+    "svm": {
+      "label": "TF-IDF + SVM",
+      "fnc_f1_fake": 0.904,
+      "fnc_f1_rel": 0.9419,
+      "fnc_macro_f1": 0.923,
+      "fnc_auc": 0.9844,
+      "liar_f1_fake": 0.773,
+      "liar_f1_rel": 0.0835,
+      "liar_macro_f1": 0.4283,
+      "liar_auc": 0.5182,
+      "domain_gap": -0.4947,
+      "val_metrics": {
+        "accuracy": 0.9264,
+        "f1_fake": 0.98,
+        "f1_reliable": 0.9,
+        "roc_auc": 0.9882,
+        "train_time_s": 2500.9,
+        "vocab_actual": 50000,
+        "delta_f1_fake_vs_bow": 0.008,
+        "delta_f1_rel_vs_bow": 0.2254
+      }
+    },
+    "nb": {
+      "label": "ComplementNB",
+      "fnc_f1_fake": 0.9039,
+      "fnc_f1_rel": 0.9499,
+      "fnc_macro_f1": 0.9269,
+      "fnc_auc": 0.9818,
+      "liar_f1_fake": 0.6354,
+      "liar_f1_rel": 0.4208,
+      "liar_macro_f1": 0.5281,
+      "liar_auc": 0.5481,
+      "domain_gap": -0.3988,
+      "val_metrics": {
+        "accuracy": 0.9153,
+        "macro_f1": 0.9,
+        "f1_fake": 0.84,
+        "f1_reliable": 0.96,
+        "roc_auc": 0.9723,
+        "train_time_s": 0.3,
+        "vocab_actual": 50000
+      }
+    },
+    "mlp": {
+      "label": "MLP",
+      "fnc_f1_fake": 0.9341,
+      "fnc_f1_rel": 0.9629,
+      "fnc_macro_f1": 0.9485,
+      "fnc_auc": 0.9934,
+      "liar_f1_fake": 0.6264,
+      "liar_f1_rel": 0.3875,
+      "liar_macro_f1": 0.507,
+      "liar_auc": 0.5254,
+      "domain_gap": -0.4415,
+      "val_metrics": {
+        "accuracy": 0.9495,
+        "macro_f1": 0.95,
+        "f1_fake": 0.96,
+        "f1_reliable": 0.94,
+        "roc_auc": 0.9903,
+        "train_time_s": 4881.5,
+        "epochs": 12,
+        "early_stopped": true,
+        "final_loss": 0.016268,
+        "vocab_actual": 50000
+      }
+    },
+    "majority": {
+      "label": "Majority baseline",
+      "fnc_f1_fake": 0.5149,
+      "fnc_f1_rel": 0.0,
+      "fnc_macro_f1": 0.2575,
+      "fnc_auc": null
+    }
+  },
+  "extensions": {
+    "char_ngrams": {
+      "A": {
+        "name": "Word TF-IDF + SVM",
+        "macro_f1": 0.848181921749106
+      },
+      "B": {
+        "name": "Char (3,5) TF-IDF + SVM",
+        "macro_f1": 0.8887834254528977
+      },
+      "C": {
+        "name": "Word+Char Combined + SVM",
+        "macro_f1": 0.9331104952485263
+      }
+    },
+    "hierarchical": {
+      "stage1": {
+        "macro_f1": 0.9369,
+        "f1_fake": 0.9196,
+        "f1_rel": 0.9542,
+        "auc": 0.9902
+      },
+      "stage2": {
+        "macro_f1": 0.663
+      }
+    }
+  },
+  "plots": {
+    "confusion_simple": true,
+    "confusion_advanced": true,
+    "confusion_nb": true,
+    "confusion_mlp": true,
+    "confusion_test_simple": true,
+    "confusion_test_advanced": true,
+    "confusion_test_nb": true,
+    "confusion_test_mlp": true,
+    "confusion_liar_simple": true,
+    "confusion_liar_advanced": true,
+    "confusion_liar_nb": true,
+    "confusion_liar_mlp": true,
+    "roc_simple": true,
+    "roc_advanced": true,
+    "roc_nb": true,
+    "roc_mlp": true,
+    "results_table": true,
+    "loss_curve_mlp": true,
+    "confusion_word_baseline": true,
+    "confusion_char_only": true,
+    "confusion_combined": true,
+    "confusion_h_stage1": true,
+    "confusion_h_stage2": true,
+    "confusion_h_combined": true
+  }
+}

@@ -1,0 +1,505 @@
+\documentclass{article}
+\usepackage{arxiv}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{natbib}
+\usepackage{doi}
+\usepackage{subcaption}
+\usepackage{multirow}
+\usepackage{array}
+
+\title{Fake News Detection: A Temporal Classification Study}
+
+\author{
+  Peter Gotfredsen \\
+  KUID: rgh335 \\
+  \texttt{[email]} \\
+  \And
+  Name Two \\
+  KUID: [KUID] \\
+  \texttt{[email]} \\
+  \And
+  Name Three \\
+  KUID: [KUID] \\
+  \texttt{[email]} \\
+}
+
+\renewcommand{\headeright}{Fake News Detection}
+\renewcommand{\undertitle}{Grundlæggende Data Science --- 5100-B3-3F26}
+\renewcommand{\shorttitle}{Fake News Detection}
+
+\hypersetup{
+  pdftitle={Fake News Detection},
+  pdfauthor={Peter Gotfredsen, Name Two, Name Three},
+  pdfkeywords={fake news, NLP, classification, domain shift},
+}
+
+\begin{document}
+\maketitle
+
+% ── Part 1 ───────────────────────────────────────────────────────────────────
+\section{Data Processing}
+
+\subsection{Task 1 --- Sample Preprocessing Pipeline}
+
+We retrieved the FakeNewsCorpus sample (9,334 rows) and implemented a
+multi-stage cleaning pipeline in \texttt{Task\_1.py}.
+Text was first repaired with \texttt{ftfy} to fix encoding artefacts and
+transliterated with \texttt{unidecode} to normalise Unicode.
+Text was then lowercased.
+URLs, email addresses, and phone numbers were replaced with the placeholder
+tokens \texttt{<URL>}, \texttt{<EMAIL>}, and \texttt{<PHONE>} to preserve
+positional information without introducing source-domain leakage.
+Punctuation was stripped and redundant whitespace collapsed.
+Tokenisation was performed by whitespace splitting on the cleaned string.
+Stopwords were removed using NLTK's English stopword list (198 terms, stored
+as a \texttt{frozenset} for $O(1)$ lookup).
+Stemming applied NLTK's \texttt{SnowballStemmer} (English), which reduces
+morphological variants to a common root (\emph{e.g.}\ ``running'' $\to$
+``run'').
+The Snowball stemmer was preferred over Porter stemming for its improved
+handling of non-English loan words common in news corpora.
+Stopword removal is appropriate because high-frequency function words such as
+``the'', ``of'', and ``a'' carry no discriminative signal for fake-news
+detection, as confirmed by Table~\ref{tab:vocab}: the ten most frequent raw
+tokens are entirely stopwords.
+Table~\ref{tab:vocab} reports vocabulary and token reduction across both
+datasets.
+
+\begin{table}[h]
+  \caption{Vocabulary and token reduction after preprocessing.}
+  \label{tab:vocab}
+  \centering
+  \begin{tabular}{llrrr}
+    \toprule
+    Dataset & Stage & Unique tokens & Total tokens & Reduction \\
+    \midrule
+    \multirow{2}{*}{Sample} & Raw & 17,243 & 169,396 & --- \\
+                             & After stemming \& stopwords & 11,592 & 96,149
+                               & 32.8\% vocab, 43.2\% tokens \\
+    \addlinespace
+    \multirow{2}{*}{995k} & Raw & 2,446,213 & 461,937,493 & --- \\
+                           & After stemming \& stopwords & 2,180,502 & 272,233,016
+                             & 10.9\% vocab, 41.1\% tokens \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Figure~\ref{fig:sample_comparison} shows the rank-frequency distribution and
+reduction statistics for the sample. The characteristic power-law shape
+(Zipf's law) is clearly visible in the log-log plot (bottom right): token
+frequency falls off steeply with rank, and this relationship persists after
+stemming and stopword removal, though the slope steepens slightly as vocabulary
+mass concentrates onto fewer stem types.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{Data/comparison_sample.png}
+  \caption{Stemming and stopword pruning comparison on the 9,334-row sample.
+           Top row: rank-frequency curves before and after; before-vs-after
+           frequency bar chart for the top 100 tokens.
+           Bottom row: vocabulary size reduction pie (32.8\%), total token
+           count reduction pie (43.2\%), and Zipf log-log distribution.}
+  \label{fig:sample_comparison}
+\end{figure}
+
+\subsection{Task 2 --- Full 995,000-Row Pipeline}
+
+The same pipeline was applied to the full FakeNewsCorpus 995k subset.
+To stay within the memory constraints of the group's machines, processing was
+performed in chunks of 20,000 rows using Python's \texttt{multiprocessing.Pool}
+with one worker per CPU core (8 cores).
+Token frequency counters were flushed to disk as pickle shards every 10 chunks
+and merged after all chunks were processed, keeping peak RAM below 4\,GB.
+The cleaned output was written to \texttt{Data/cleaned\_1m.csv} (5.4\,GB) and
+the stemmed output to \texttt{Data/stemmed\_1m.csv} (4.5\,GB).
+Total wall-clock processing time was 14.2 minutes at 29,532 rows per second.
+Figure~\ref{fig:1m_comparison} reports the corresponding reduction statistics
+for the full corpus.
+The vocabulary reduction of 10.9\% is notably smaller than the 32.8\% observed
+on the sample, reflecting the long tail of rare domain-specific and proper-noun
+tokens in a large news corpus that are unaffected by stopword removal.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{Data/comparison_1m.png}
+  \caption{Stemming and stopword pruning comparison on the 995k dataset.
+           The Zipf distribution (bottom right) confirms the power-law
+           relationship is preserved after preprocessing, with the after-curve
+           shifted down by approximately one order of magnitude at low ranks,
+           reflecting the removal of the highest-frequency stopwords.}
+  \label{fig:1m_comparison}
+\end{figure}
+
+\subsection{Task 3 --- Dataset Exploration}
+
+The dataset is represented as a \texttt{pandas} DataFrame, chosen because it
+provides column-wise access to all metadata fields, integrates directly with
+the scikit-learn vectorisation pipeline used in subsequent parts, and supports
+chunked iteration for memory-efficient processing of the full 995k corpus.
+We identified the following three non-trivial findings.
+
+\textbf{Finding 1 --- \texttt{reliable} was collected over a 16-month window;
+every other class spans just 77 days.}
+The \texttt{scraped\_at} timestamps reveal that all eleven non-reliable classes
+were collected within a narrow 76--77 day window (November 2017 -- January 2018),
+while \texttt{reliable} articles stretch back to October 2016 --- a span of
+467 days.
+This is not a labelling quirk; it directly explains why \texttt{reliable}
+dominates the test set at 63.3\%.
+The temporal split cuts across a period where reliable content dominates purely
+because of how the corpus was assembled, not because real news became more
+reliable.
+
+\textbf{Finding 2 --- Source domain is a near-perfect label predictor and must
+not be used as a feature.}
+The top domains map almost one-to-one to a single label:
+\texttt{nytimes.com} accounts for 176,140 \texttt{reliable} articles (80\% of
+the entire reliable class), \texttt{beforeitsnews.com} for 91,465 \texttt{fake}
+articles, and \texttt{dailykos.com} for 77,638 \texttt{political} articles.
+A model given the domain column would achieve near-perfect accuracy by
+memorising source $\to$ label mappings, but would fail completely on any unseen
+outlet --- the ``cheater feature'' problem discussed further in
+Section~\ref{sec:metadata}.
+
+\textbf{Finding 3 --- \texttt{fake} articles embed raw URLs in body text at
+27$\times$ the rate of \texttt{reliable} articles.}
+38.1\% of \texttt{fake} articles contain a raw URL in the body, compared to
+just 1.4\% of \texttt{reliable} articles.
+This reflects a common fake-news production pattern: copying or linking to
+other dubious sources inline rather than citing them in a structured way.
+It is a meaningful stylistic signal a model can exploit from text alone,
+and it justifies the \texttt{<URL>} placeholder token introduced in the
+cleaning pipeline --- preserving the positional signal without allowing the
+actual URL domain to act as another cheater feature.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{Data/exploration_csv/exploration_csv_report.png}
+  \caption{Dataset exploration dashboard for the 995k corpus.
+           Top row: article type distribution, top-15 domains, missing data
+           percentage per column.
+           Middle row: content length and word count by type, missing
+           content/title rates, URL/email noise rates, and weekly scraping
+           activity by label showing the \texttt{reliable} spike.
+           Bottom row: global content length and word count distributions,
+           rows per chunk, and type breakdowns by top domains and authors.}
+  \label{fig:exploration}
+\end{figure}
+
+\subsection{Task 4 --- Train / Validation / Test Split}
+\label{sec:split}
+
+Rows were sorted ascending by \texttt{scraped\_at} and split 80\,/\,10\,/\,10
+at integer row boundaries, yielding 796,000 training, 99,500 validation, and
+99,500 test articles.
+The temporal ordering ensures that the validation and test sets contain
+articles scraped strictly \emph{after} all training articles, matching
+realistic deployment conditions.
+Because \texttt{reliable} dominates the later scraping period, we undersampled
+it in the training set to 39,032 rows --- the median count across all other
+classes --- while preserving all minority-class rows, yielding a rebalanced
+training set of 742,808 rows.
+The validation set retains the true temporal distribution at its full
+99,500-row size; only the training set is undersampled.
+The test set was left entirely untouched at 99,500 rows, of which 63.3\% are
+\texttt{reliable}, reflecting the true future distribution.
+The three splits were written as compressed Parquet files (train: 2,308\,MB,
+val: 306\,MB, test: 306\,MB).
+The test set is not used again until Section~\ref{sec:eval}.
+
+% ── Part 2 ───────────────────────────────────────────────────────────────────
+\section{Simple Logistic Regression Model}
+
+\subsection{Task 1 --- Label Binarisation}
+\label{sec:binarisation}
+
+We mapped the 12 original labels to a binary target by assigning
+\texttt{reliable} to class~0 (negative) and all other labels ---
+\texttt{bias}, \texttt{clickbait}, \texttt{conspiracy}, \texttt{fake},
+\texttt{hate}, \texttt{junksci}, \texttt{political}, \texttt{rumor},
+\texttt{satire}, and \texttt{unreliable} --- to class~1 (positive).
+The label \texttt{unknown} was discarded because it carries no ground-truth
+signal.
+This follows the standard binary classification convention in which the rarer,
+more actionable class is designated positive.
+Several limitations arise from this grouping.
+First, collapsing nine semantically distinct categories into a single positive
+class makes the positive class internally heterogeneous: a satirical article
+and a conspiracy article share a label but not a vocabulary pattern, which
+degrades decision-boundary quality.
+Second, labels such as \texttt{political} and \texttt{bias} are arguable ---
+a biased article is not necessarily false --- which introduces label noise.
+Third, the negative class (\texttt{reliable}) is defined by absence of the
+above properties rather than by a positive quality criterion, which is a weak
+ground truth.
+These limitations motivate reporting per-class performance metrics in addition
+to aggregate F1.
+
+\subsection{Task 2 --- Logistic Regression Baseline}
+\label{sec:lr_baseline}
+
+\textbf{Features.}
+Each article was represented as a binary bag-of-words vector over the 10,000
+most frequent tokens extracted from the \texttt{tokens} column of the training
+set, using \texttt{sklearn}'s \texttt{CountVectorizer} with
+\texttt{binary=True} and a frozen vocabulary.
+No TF-IDF weighting was applied.
+The vocabulary was fitted on the training set only; the same frozen vocabulary
+was used to transform the validation and test sets to prevent data leakage.
+
+\textbf{Model and hyperparameters.}
+We trained \texttt{sklearn.linear\_model.LogisticRegression} with the
+following hyperparameters:
+\begin{itemize}
+  \item \texttt{C = 1.0} (inverse regularisation strength; default)
+  \item \texttt{solver = saga} (efficient for large sparse inputs)
+  \item \texttt{max\_iter = 1000} (sufficient for convergence)
+  \item \texttt{class\_weight = balanced} (reweights minority classes
+        by the inverse of their frequency)
+  \item \texttt{random\_state = 42}
+\end{itemize}
+
+\textbf{Performance.}
+Table~\ref{tab:lr_perf} reports F1, precision, and recall on the validation
+set.
+
+\begin{table}[h]
+  \caption{Logistic regression performance on the validation set.}
+  \label{tab:lr_perf}
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    Class & Precision & Recall & F1 \\
+    \midrule
+    Reliable (0) & 0.94 & 0.98 & 0.96 \\
+    Fake (1)     & 0.91 & 0.84 & 0.87 \\
+    \midrule
+    Macro avg    & 0.93 & 0.91 & 0.917 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Task 3 --- Metadata Features}
+\label{sec:metadata}
+
+We evaluated two additional metadata features: (1) the source domain
+(\texttt{domain} column), encoded as a one-hot vector over the 500 most
+frequent domains, and (2) the article title, represented as a separate
+bag-of-words vector over the same 10,000-token vocabulary.
+These were concatenated with the content bag-of-words and passed to the same
+logistic regression.
+We evaluated including the source domain (\texttt{domain} column) as a
+one-hot feature.
+Domain is a ``cheater feature'': as shown in
+Section~\ref{sec:split}, domain identity is highly correlated with label ---
+\texttt{nytimes.com} maps almost exclusively to \texttt{reliable}, while
+\texttt{beforeitsnews.com} maps almost exclusively to \texttt{fake}.
+A model using domain achieves near-perfect in-domain accuracy by memorising
+source $\to$ label mappings, but fails entirely on any unseen outlet and on
+the LIAR dataset, which has a disjoint set of source domains.
+Title features were also explored but were found to exploit website boilerplate
+text (sensationalist ad-wall phrases) rather than genuine linguistic signals
+of unreliability; they were therefore excluded from final models.
+For the remainder of the project, only the stemmed article body
+(\texttt{tokens\_stemmed}) is used as input.
+
+% ── Part 3 ───────────────────────────────────────────────────────────────────
+\section{Advanced Model}
+\label{sec:advanced}
+
+\textbf{Method.}
+We trained two advanced models and report the better-performing one as the
+primary result.
+The first is a \texttt{LinearSVC} wrapped in
+\texttt{CalibratedClassifierCV} (5 folds, isotonic calibration) to enable
+probability output for AUC scoring.
+The second is an \texttt{MLPClassifier} (three hidden layers of 512, 256, and
+128 units, ReLU activations, Adam optimiser) trained with per-sample balanced
+weighting to compensate for the missing \texttt{class\_weight} parameter in
+scikit-learn's MLP implementation.
+Both models share the same TF-IDF feature representation described below.
+
+\textbf{Features.}
+Each article is represented as a TF-IDF vector over the 50,000 most frequent
+unigrams and bigrams from the training vocabulary
+(\texttt{TfidfVectorizer}, \texttt{max\_features=50000},
+\texttt{ngram\_range=(1,2)}, \texttt{sublinear\_tf=True}, \texttt{norm='l2'},
+\texttt{min\_df=5}, \texttt{max\_df=0.95}).
+The sublinear TF transform ($1 + \log \mathrm{tf}$) compresses the dominance
+of very frequent tokens without discarding frequency information entirely.
+L2 normalisation makes document-length differences irrelevant.
+The vocabulary was fitted on training data only; the same frozen vectorizer
+was used for all evaluation sets.
+
+\textbf{Hyperparameters.}
+For the SVM: \texttt{C=1.0} (default), \texttt{class\_weight=balanced},
+\texttt{max\_iter=1000}.
+For the MLP: hidden layers \texttt{(512,256,128)}, \texttt{activation=relu},
+\texttt{solver=adam}, \texttt{batch\_size=512}, \texttt{alpha=0.001} (L2
+regularisation, raised from the default 0.0001 because balanced sample
+weighting amplifies the effective gradient signal),
+\texttt{early\_stopping=True}, \texttt{n\_iter\_no\_change=10}.
+Training converged at iteration 12 (early stopping fired); the Adam
+warmup produced a 66\% loss drop from iteration 1 to 2.
+
+\textbf{Justification.}
+LinearSVC is well-suited to high-dimensional sparse TF-IDF spaces: it finds a
+maximum-margin linear separator in $\mathbb{R}^{50000}$ in $O(n \cdot d)$ time
+and is known to outperform logistic regression on text classification tasks at
+large feature counts \citep{Skiena2017}.
+The MLP was included to capture non-linear feature interactions that a linear
+model cannot represent; the three-layer architecture provides sufficient
+capacity without approaching the memory limit of the training machines.
+
+\textbf{Performance.}
+Table~\ref{tab:advanced_perf} reports validation performance.
+The MLP achieves the best macro F1 of all models (0.9500, AUC 0.9903),
+followed by LinearSVC (macro F1 0.9230, AUC 0.9844).
+
+\begin{table}[h]
+  \caption{Advanced model validation performance (val set, 99,500 rows).}
+  \label{tab:advanced_perf}
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Model & F1-reliable & F1-fake & Macro F1 & AUC \\
+    \midrule
+    TF-IDF + LinearSVC  & 0.900 & 0.980 & 0.923 & 0.984 \\
+    TF-IDF + MLP        & 0.940 & 0.960 & \textbf{0.950} & \textbf{0.990} \\
+    \addlinespace
+    BoW + LR (baseline) & 0.960 & 0.870 & 0.917 & 0.976 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ── Part 4 ───────────────────────────────────────────────────────────────────
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Task 1 --- FakeNewsCorpus Test Set}
+
+Table~\ref{tab:results} reports F1 scores on the held-out test set for all
+models.
+This is the first and only evaluation on the test data; no parameters were
+modified after observing these results.
+Figure~\ref{fig:confusion} shows the confusion matrices for the simple and
+advanced models, revealing that both models misclassify in the same direction:
+fake articles that lack the website boilerplate features learned during training
+are the dominant source of false negatives.
+
+\begin{figure}[h]
+  \centering
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{Data/confusion_test_simple.png}
+    \caption{Simple model (BoW + Logistic Regression).}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{Data/confusion_test_advanced.png}
+    \caption{Advanced model (TF-IDF + LinearSVC).}
+  \end{subfigure}
+  \caption{Confusion matrices on the FakeNewsCorpus test set.
+           Rows are true labels; columns are predicted labels.}
+  \label{fig:confusion}
+\end{figure}
+
+\subsection{Task 2 --- LIAR Dataset}
+
+The LIAR dataset uses a six-class truthfulness scale (true, mostly-true,
+half-true, barely-true, false, pants-fire).
+We mapped these to the same binary target as Section~\ref{sec:binarisation}:
+\texttt{true} and \texttt{mostly-true} to class~0 (reliable); all other
+labels to class~1 (fake).
+No retraining was performed; the models trained on FakeNewsCorpus were applied
+directly to the LIAR test split.
+
+\subsection{Task 3 --- Cross-Domain Comparison}
+
+\begin{table}[h]
+  \caption{Binary F1 scores on FakeNewsCorpus test set and LIAR dataset.}
+  \label{tab:results}
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    Model & FNC Macro F1 & FNC AUC & LIAR Macro F1 & $\Delta$ \\
+    \midrule
+    Majority baseline         & 0.258 & 0.500 & ---   & ---      \\
+    BoW + Logistic Regression & 0.917 & 0.976 & 0.419 & $-0.498$ \\
+    TF-IDF + ComplementNB     & 0.900 & 0.972 & ---   & ---      \\
+    TF-IDF + LinearSVC        & 0.923 & 0.984 & 0.428 & $-0.495$ \\
+    TF-IDF + MLP (best)       & \textbf{0.950} & \textbf{0.990} & --- & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Both models achieve substantially lower macro F1 on LIAR than on the
+in-domain test set: the logistic regression drops from 0.917 to 0.419
+($\Delta = -0.498$) and the LinearSVC from 0.923 to 0.428 ($\Delta = -0.495$).
+This cross-domain degradation is the primary empirical finding of the project
+and is analysed in Section~\ref{sec:conclusions}.
+
+% ── Part 5 ───────────────────────────────────────────────────────────────────
+\section{Conclusions}
+\label{sec:conclusions}
+
+The large gap between in-domain and cross-domain performance
+(Table~\ref{tab:results}) is best understood as a \emph{distribution shift}
+rather than a model failure.
+FakeNewsCorpus and LIAR differ in three systematic ways: source domain
+(each corpus is scraped from a different set of outlets), label granularity
+(binary vs.\ six-class truthfulness), and temporal coverage.
+A model trained on FakeNewsCorpus learns vocabulary patterns and writing
+styles specific to those sources; the LIAR dataset's short political
+statements from C-SPAN transcripts share little surface vocabulary with
+multi-paragraph web articles, so the learned features generalise poorly.
+This is the bias--variance trade-off described by
+\citet{Skiena2017}: a data-driven model is in greater danger of overfitting
+to the idiosyncrasies of its training distribution than a model incorporating
+domain knowledge.
+
+The performance drop does not surprise us in principle, though its magnitude
+--- approximately 50 percentage points in macro F1 --- is larger than
+initially expected.
+Improvement would most plausibly come from better training data rather than
+a better model: a model trained on text from multiple domains and
+fact-checking organisations would acquire more robust representations of
+linguistic unreliability.
+Inspection of the most predictive tokens confirms this:
+the top fake-class tokens are \texttt{adblock} and \texttt{pleas whitelist}
+(anti-adblock popup text on fake-news websites), while the top reliable-class
+tokens are \texttt{pleas reenter} and \texttt{robot click} (NYT subscription
+form error messages).
+Both the SVM and the ComplementNB independently learned these website
+infrastructure signals --- confirming that the leakage is dataset-wide, not
+model-specific.
+These boilerplate tokens are absent from the LIAR dataset's short political
+statements, which explains the near-total domain-transfer failure.
+Domain-agnostic features such as syntactic hedging patterns, citation
+frequency, and named-entity density would likely transfer better across corpora.
+This aligns with the principle that, at the current state of NLP,
+fake-news detection progress will be driven primarily by better annotated
+multi-domain training data rather than by more complex models.
+
+% ── Contributions ────────────────────────────────────────────────────────────
+\paragraph{Author contributions.}
+Peter Gotfredsen: Parts~1--2, [X]\%.
+Name Two: Parts~3--4, [X]\%.
+Name Three: Parts~4--5 and code review, [X]\%.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{1}
+\bibitem[Skiena(2017)]{Skiena2017}
+Skiena, S.~S. (2017).
+\newblock \emph{The Data Science Design Manual}.
+\newblock Springer.
+\end{thebibliography}
+
+\end{document}
